@@ -37,7 +37,10 @@ func stickerForm(name, ext string, data []byte) (contentType string, body []byte
 	if _, err := part.Write(data); err != nil {
 		return "", nil, err
 	}
-	return w.FormDataContentType(), buf.Bytes(), w.Close()
+	if err := w.Close(); err != nil {
+		return "", nil, err
+	}
+	return w.FormDataContentType(), buf.Bytes(), nil
 }
 
 func addSticker(s *discordgo.Session, guildID string, st *discordgo.StickerItem) error {
