@@ -41,9 +41,16 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	context.AfterFunc(ctx, func() { server.Close() })
+	done := make(chan struct{})
+	context.AfterFunc(ctx, func() {
+		timeout, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		server.Shutdown(timeout)
+		close(done)
+	})
 	log.Printf("listening on %s", cfg.addr)
 	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		log.Print(err)
+		log.Fatal(err)
 	}
+	<-done
 }
