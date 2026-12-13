@@ -2,6 +2,8 @@ package updates
 
 import (
 	"database/sql"
+	"errors"
+	"log"
 
 	_ "modernc.org/sqlite"
 )
@@ -25,6 +27,15 @@ func (c *Channels) Close() error {
 func (c *Channels) set(guildID, channelID string) error {
 	_, err := c.db.Exec(`INSERT OR REPLACE INTO channels VALUES (?, ?)`, guildID, channelID)
 	return err
+}
+
+func (c *Channels) Get(guildID string) string {
+	var id string
+	err := c.db.QueryRow(`SELECT channel_id FROM channels WHERE guild_id = ?`, guildID).Scan(&id)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		log.Print(err)
+	}
+	return id
 }
 
 func (c *Channels) all() ([]string, error) {

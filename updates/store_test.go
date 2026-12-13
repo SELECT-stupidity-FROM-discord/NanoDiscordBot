@@ -25,6 +25,9 @@ func TestChannelsSurviveRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reloaded.Close()
+	if one, none := reloaded.Get("guild"), reloaded.Get("missing"); one != "new" || none != "" {
+		t.Fatalf("got %q and %q", one, none)
+	}
 	got, err := reloaded.all()
 	if err != nil {
 		t.Fatal(err)
