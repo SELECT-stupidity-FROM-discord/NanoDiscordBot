@@ -3,3 +3,4 @@ nanodiscbot
 *.db
 *.db-journal
 NanoDiscordBot
+*.ttc
