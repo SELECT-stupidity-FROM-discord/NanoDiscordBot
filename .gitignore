@@ -1,3 +1,4 @@
 .env
 nanodiscbot
-channels.json
+*.db
+*.db-journal
