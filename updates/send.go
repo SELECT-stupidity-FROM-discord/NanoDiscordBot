@@ -8,7 +8,10 @@ import (
 )
 
 func (c *Channels) Send(s *discordgo.Session, m *discordgo.MessageEmbed) error {
-	ids := c.all()
+	ids, err := c.all()
+	if err != nil {
+		return err
+	}
 	if len(ids) == 0 {
 		log.Print("no channel set, run /github-channel")
 	}

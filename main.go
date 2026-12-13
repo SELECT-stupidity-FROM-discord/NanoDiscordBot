@@ -25,10 +25,11 @@ func main() {
 	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages
 	s.AddHandler(steal.OnInteraction)
 	s.AddHandler(steal.OnReply)
-	channels, err := updates.Load("channels.json")
+	channels, err := updates.Open("bot.db")
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer channels.Close()
 	s.AddHandler(channels.OnInteraction)
 	if err := s.Open(); err != nil {
 		log.Fatal(err)

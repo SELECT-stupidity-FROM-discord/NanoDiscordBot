@@ -1,44 +1,45 @@
 package updates
 
 import (
-	"encoding/json"
-	"maps"
-	"os"
-	"slices"
-	"sync"
+	"database/sql"
+
+	_ "modernc.org/sqlite"
 )
 
-type Channels struct {
-	mu      sync.Mutex
-	path    string
-	byGuild map[string]string
-}
+type Channels struct{ db *sql.DB }
 
-func Load(path string) (*Channels, error) {
-	c := &Channels{path: path, byGuild: map[string]string{}}
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return c, nil
-	}
+func Open(path string) (*Channels, error) {
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		return nil, err
 	}
-	return c, json.Unmarshal(data, &c.byGuild)
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS channels (guild_id TEXT PRIMARY KEY, channel_id TEXT NOT NULL)`)
+	return &Channels{db}, err
+}
+
+func (c *Channels) Close() error {
+	return c.db.Close()
 }
 
 func (c *Channels) set(guildID, channelID string) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.byGuild[guildID] = channelID
-	data, err := json.Marshal(c.byGuild)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(c.path, data, 0o600)
+	_, err := c.db.Exec(`INSERT OR REPLACE INTO channels VALUES (?, ?)`, guildID, channelID)
+	return err
 }
 
-func (c *Channels) all() []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return slices.Collect(maps.Values(c.byGuild))
+func (c *Channels) all() ([]string, error) {
+	rows, err := c.db.Query(`SELECT channel_id FROM channels`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }

@@ -7,8 +7,8 @@ import (
 )
 
 func TestChannelsSurviveRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "channels.json")
-	channels, err := Load(path)
+	path := filepath.Join(t.TempDir(), "bot.db")
+	channels, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,11 +17,18 @@ func TestChannelsSurviveRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	reloaded, err := Load(path)
+	if err := channels.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := reloaded.all()
+	defer reloaded.Close()
+	got, err := reloaded.all()
+	if err != nil {
+		t.Fatal(err)
+	}
 	slices.Sort(got)
 	if want := []string{"new", "second"}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
