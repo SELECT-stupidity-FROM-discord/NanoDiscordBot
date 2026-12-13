@@ -53,7 +53,7 @@ func (v view) overview() []discordgo.MessageComponent {
 	return []discordgo.MessageComponent{
 		text(fmt.Sprintf("### Steal\n%s copies custom emojis into this server.\nFor stickers, reply to one with <@%s> `steal`.", v.command("steal"), v.botID)),
 		discordgo.Separator{},
-		text(fmt.Sprintf("### Welcome\n%s greets new members with a banner in a channel you pick.", v.command("welcome-channel"))),
+		text(fmt.Sprintf("### Welcome\n%s greets new members with a banner in a channel you pick.\n%s shows you yours.", v.command("welcome-channel"), v.command("welcome-test"))),
 		discordgo.Separator{},
 		v.link("### GitHub updates\nPushes, pull requests, reviews, issues and releases from NanoYomi, a desktop manga reader, posted to a channel you pick.", "NanoYomi", tracked),
 		discordgo.Separator{},
