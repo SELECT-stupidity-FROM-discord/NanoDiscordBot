@@ -14,6 +14,7 @@ import (
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/help"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/updates"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/welcome"
 	"github.com/bwmarrin/discordgo"
 )
 
@@ -33,11 +34,34 @@ func main() {
 	}
 	defer channels.Close()
 	s.AddHandler(channels.OnInteraction)
+
+	app, err := s.Application("@me")
+	if err != nil {
+		log.Fatal(err)
+	}
+	members := app.Flags&(1<<14|1<<15) != 0
+	if members {
+		s.Identify.Intents |= discordgo.IntentsGuildMembers
+	} else {
+		log.Print("joins are invisible: turn on Server Members Intent in the Developer Portal")
+	}
+	banner, err := welcome.Load("font.ttc")
+	if err != nil {
+		log.Fatal(err)
+	}
+	greetings, err := channels.Table("welcome")
+	if err != nil {
+		log.Fatal(err)
+	}
+	welcomer := &welcome.Welcomer{Banner: banner, Get: greetings.Get, Set: greetings.Set, Members: members}
+	s.AddHandler(welcomer.OnInteraction)
+	s.AddHandler(welcomer.OnJoin)
+
 	if err := s.Open(); err != nil {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, help.Command))
+	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, welcome.Command, help.Command))
 	if err != nil {
 		log.Fatal(err)
 	}
