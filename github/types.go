@@ -1,13 +1,19 @@
 package github
 
-import "time"
-
-type Event struct {
-	ID        string    `json:"id"`
-	Type      string    `json:"type"`
-	CreatedAt time.Time `json:"created_at"`
-	Actor     User      `json:"actor"`
-	Payload   Payload   `json:"payload"`
+type Payload struct {
+	Action      string   `json:"action"`
+	Ref         string   `json:"ref"`
+	RefType     string   `json:"ref_type"`
+	Compare     string   `json:"compare"`
+	Forced      bool     `json:"forced"`
+	Commits     []Commit `json:"commits"`
+	Sender      User     `json:"sender"`
+	Repository  Repo     `json:"repository"`
+	PullRequest *Item    `json:"pull_request"`
+	Issue       *Item    `json:"issue"`
+	Comment     *Comment `json:"comment"`
+	Review      *Comment `json:"review"`
+	Release     *Release `json:"release"`
 }
 
 type User struct {
@@ -15,17 +21,15 @@ type User struct {
 	AvatarURL string `json:"avatar_url"`
 }
 
-type Payload struct {
-	Action      string   `json:"action"`
-	Ref         string   `json:"ref"`
-	RefType     string   `json:"ref_type"`
-	Before      string   `json:"before"`
-	Head        string   `json:"head"`
-	PullRequest *Item    `json:"pull_request"`
-	Issue       *Item    `json:"issue"`
-	Comment     *Comment `json:"comment"`
-	Review      *Comment `json:"review"`
-	Release     *Release `json:"release"`
+type Repo struct {
+	FullName string `json:"full_name"`
+	HTMLURL  string `json:"html_url"`
+}
+
+type Commit struct {
+	ID      string `json:"id"`
+	Message string `json:"message"`
+	URL     string `json:"url"`
 }
 
 type Item struct {
@@ -34,6 +38,9 @@ type Item struct {
 	Body    string `json:"body"`
 	HTMLURL string `json:"html_url"`
 	Merged  bool   `json:"merged"`
+	Head    struct {
+		Repo Repo `json:"repo"`
+	} `json:"head"`
 }
 
 type Comment struct {
@@ -49,15 +56,4 @@ type Release struct {
 	TagName string `json:"tag_name"`
 	Body    string `json:"body"`
 	HTMLURL string `json:"html_url"`
-}
-
-type comparison struct {
-	HTMLURL      string `json:"html_url"`
-	TotalCommits int    `json:"total_commits"`
-	Commits      []struct {
-		SHA    string `json:"sha"`
-		Commit struct {
-			Message string `json:"message"`
-		} `json:"commit"`
-	} `json:"commits"`
 }

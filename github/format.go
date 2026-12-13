@@ -2,11 +2,10 @@ package github
 
 import (
 	"cmp"
-	"context"
 	"fmt"
-	"log"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/bwmarrin/discordgo"
 )
@@ -21,26 +20,25 @@ const (
 
 var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 
-func (c *Client) Embed(ctx context.Context, e Event) *discordgo.MessageEmbed {
-	m := c.describe(ctx, e)
+func Embed(event string, p Payload) *discordgo.MessageEmbed {
+	m := describe(event, p)
 	if m != nil {
 		m.Title = clip(m.Title, 256)
 		m.Description = clip(strings.TrimSpace(htmlComment.ReplaceAllString(m.Description, "")), 1000)
-		m.Author = &discordgo.MessageEmbedAuthor{Name: e.Actor.Login, IconURL: e.Actor.AvatarURL}
-		m.Timestamp = e.CreatedAt.Format("2006-01-02T15:04:05Z07:00")
+		m.Author = &discordgo.MessageEmbedAuthor{Name: p.Sender.Login, IconURL: p.Sender.AvatarURL}
+		m.Timestamp = time.Now().Format(time.RFC3339)
 	}
 	return m
 }
 
-func (c *Client) describe(ctx context.Context, e Event) *discordgo.MessageEmbed {
-	p := e.Payload
-	switch e.Type {
-	case "PushEvent":
-		return c.push(ctx, p)
-	case "PullRequestEvent":
-		return c.pull(ctx, p)
-	case "PullRequestReviewEvent":
-		if p.Action != "created" || p.Review.State == "commented" && p.Review.Body == "" {
+func describe(event string, p Payload) *discordgo.MessageEmbed {
+	switch event {
+	case "push":
+		return push(p)
+	case "pull_request":
+		return pull(p)
+	case "pull_request_review":
+		if p.Action != "submitted" || p.Review.State == "commented" && p.Review.Body == "" {
 			return nil
 		}
 		color := blue
@@ -50,30 +48,28 @@ func (c *Client) describe(ctx context.Context, e Event) *discordgo.MessageEmbed 
 		case "changes_requested":
 			color = red
 		}
-		title := fmt.Sprintf("Review (%s) on %s", strings.ReplaceAll(p.Review.State, "_", " "), c.label(ctx, p.PullRequest))
+		title := fmt.Sprintf("Review (%s) on %s", strings.ReplaceAll(p.Review.State, "_", " "), label(p.PullRequest))
 		return embed(title, p.Review.HTMLURL, p.Review.Body, color)
-	case "PullRequestReviewCommentEvent":
+	case "pull_request_review_comment":
 		if p.Action == "created" {
-			return embed("Review comment on "+c.label(ctx, p.PullRequest), p.Comment.HTMLURL, "`"+p.Comment.Path+"`\n"+p.Comment.Body, blue)
+			return embed("Review comment on "+label(p.PullRequest), p.Comment.HTMLURL, "`"+p.Comment.Path+"`\n"+p.Comment.Body, blue)
 		}
-	case "IssueCommentEvent":
+	case "issue_comment":
 		if p.Action == "created" {
-			return embed(fmt.Sprintf("Comment on #%d: %s", p.Issue.Number, p.Issue.Title), p.Comment.HTMLURL, p.Comment.Body, blue)
+			return embed("Comment on "+label(p.Issue), p.Comment.HTMLURL, p.Comment.Body, blue)
 		}
-	case "CommitCommentEvent":
+	case "commit_comment":
 		return embed(fmt.Sprintf("Comment on commit %.7s", p.Comment.CommitID), p.Comment.HTMLURL, p.Comment.Body, blue)
-	case "IssuesEvent":
+	case "issues":
 		colors := map[string]int{"opened": green, "reopened": green, "closed": purple}
 		if color, ok := colors[p.Action]; ok {
-			return embed(fmt.Sprintf("Issue %s: #%d %s", p.Action, p.Issue.Number, p.Issue.Title), p.Issue.HTMLURL, p.Issue.Body, color)
+			return embed("Issue "+p.Action+": "+label(p.Issue), p.Issue.HTMLURL, p.Issue.Body, color)
 		}
-	case "CreateEvent":
-		if p.RefType != "repository" {
-			return embed(fmt.Sprintf("Created %s %s", p.RefType, p.Ref), c.web("tree/"+p.Ref), "", green)
-		}
-	case "DeleteEvent":
-		return embed(fmt.Sprintf("Deleted %s %s", p.RefType, p.Ref), c.web("branches"), "", grey)
-	case "ReleaseEvent":
+	case "create":
+		return embed("Created "+p.RefType+" "+p.Ref, p.Repository.HTMLURL+"/tree/"+p.Ref, "", green)
+	case "delete":
+		return embed("Deleted "+p.RefType+" "+p.Ref, p.Repository.HTMLURL+"/branches", "", grey)
+	case "release":
 		if p.Action == "published" {
 			return embed("Release "+cmp.Or(p.Release.Name, p.Release.TagName), p.Release.HTMLURL, p.Release.Body, purple)
 		}
@@ -81,59 +77,43 @@ func (c *Client) describe(ctx context.Context, e Event) *discordgo.MessageEmbed 
 	return nil
 }
 
-func (c *Client) push(ctx context.Context, p Payload) *discordgo.MessageEmbed {
-	branch := strings.TrimPrefix(p.Ref, "refs/heads/")
-	var diff comparison
-	if err := c.get(ctx, "compare/"+p.Before+"..."+p.Head, &diff); err != nil {
-		log.Print(err)
-		return embed("Pushed to "+branch, c.web("commit/"+p.Head), "", grey)
+func push(p Payload) *discordgo.MessageEmbed {
+	branch, ok := strings.CutPrefix(p.Ref, "refs/heads/")
+	if !ok || len(p.Commits) == 0 && !p.Forced {
+		return nil
+	}
+	verb := "Pushed"
+	if p.Forced {
+		verb = "Force-pushed"
 	}
 	var body strings.Builder
-	for _, commit := range diff.Commits[max(0, len(diff.Commits)-10):] {
-		line, _, _ := strings.Cut(commit.Commit.Message, "\n")
-		fmt.Fprintf(&body, "[`%.7s`](%s) %s\n", commit.SHA, c.web("commit/"+commit.SHA), clip(line, 72))
+	for _, c := range p.Commits[max(0, len(p.Commits)-10):] {
+		line, _, _ := strings.Cut(c.Message, "\n")
+		fmt.Fprintf(&body, "[`%.7s`](%s) %s\n", c.ID, c.URL, clip(line, 72))
 	}
-	return embed(fmt.Sprintf("Pushed %d commit(s) to %s", diff.TotalCommits, branch), diff.HTMLURL, body.String(), grey)
+	return embed(fmt.Sprintf("%s %d commit(s) to %s", verb, len(p.Commits), branch), p.Compare, body.String(), grey)
 }
 
-func (c *Client) pull(ctx context.Context, p Payload) *discordgo.MessageEmbed {
-	action := p.Action
-	switch action {
-	case "opened", "reopened", "closed", "merged":
+func pull(p Payload) *discordgo.MessageEmbed {
+	pr, action := p.PullRequest, p.Action
+	color, body := green, ""
+	switch {
+	case action == "opened" || action == "reopened":
+		body = pr.Body
+	case action == "synchronize" && pr.Head.Repo.FullName != p.Repository.FullName:
+		action, color = "updated", blue
+	case action == "closed" && pr.Merged:
+		action, color = "merged", purple
+	case action == "closed":
+		color = red
 	default:
 		return nil
 	}
-	pr := c.pullRequest(ctx, p.PullRequest.Number)
-	if action == "closed" && pr.Merged {
-		action = "merged"
-	}
-	color, body := green, ""
-	switch action {
-	case "merged":
-		color = purple
-	case "closed":
-		color = red
-	default:
-		body = pr.Body
-	}
-	return embed(fmt.Sprintf("PR %s: #%d %s", action, pr.Number, pr.Title), pr.HTMLURL, body, color)
+	return embed("PR "+action+": "+label(pr), pr.HTMLURL, body, color)
 }
 
-func (c *Client) pullRequest(ctx context.Context, number int) Item {
-	pr := Item{Number: number, HTMLURL: c.web(fmt.Sprintf("pull/%d", number))}
-	if err := c.get(ctx, fmt.Sprintf("pulls/%d", number), &pr); err != nil {
-		log.Print(err)
-	}
-	return pr
-}
-
-func (c *Client) label(ctx context.Context, item *Item) string {
-	pr := c.pullRequest(ctx, item.Number)
-	return fmt.Sprintf("#%d %s", pr.Number, pr.Title)
-}
-
-func (c *Client) web(path string) string {
-	return "https://github.com/" + c.repo + "/" + path
+func label(item *Item) string {
+	return fmt.Sprintf("#%d %s", item.Number, item.Title)
 }
 
 func embed(title, url, body string, color int) *discordgo.MessageEmbed {
