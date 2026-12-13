@@ -24,7 +24,7 @@ func Embed(event string, p Payload) *discordgo.MessageEmbed {
 	m := describe(event, p)
 	if m != nil {
 		m.Title = clip(m.Title, 256)
-		m.Description = clip(strings.TrimSpace(htmlComment.ReplaceAllString(m.Description, "")), 1000)
+		m.Description = clip(strings.TrimSpace(htmlComment.ReplaceAllString(m.Description, "")), 2000)
 		m.Author = &discordgo.MessageEmbedAuthor{Name: p.Sender.Login, IconURL: p.Sender.AvatarURL}
 		m.Timestamp = time.Now().Format(time.RFC3339)
 	}
