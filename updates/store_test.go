@@ -13,9 +13,16 @@ func TestChannelsSurviveRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, set := range [][2]string{{"guild", "old"}, {"guild", "new"}, {"other", "second"}} {
-		if err := channels.set(set[0], set[1]); err != nil {
+		if err := channels.Set(set[0], set[1]); err != nil {
 			t.Fatal(err)
 		}
+	}
+	other, err := channels.Table("welcome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Set("guild", "hello"); err != nil {
+		t.Fatal(err)
 	}
 	if err := channels.Close(); err != nil {
 		t.Fatal(err)

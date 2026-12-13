@@ -47,7 +47,7 @@ func (c *Channels) choose(s *discordgo.Session, guildID, channelID string) strin
 		log.Print(err)
 		return "❌ I can't post in " + mention + ". Give me View Channel, Send Messages and Embed Links there."
 	}
-	if err := c.set(guildID, channelID); err != nil {
+	if err := c.Set(guildID, channelID); err != nil {
 		log.Print(err)
 		return "❌ Couldn't save the channel."
 	}
