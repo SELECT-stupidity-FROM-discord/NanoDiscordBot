@@ -10,9 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/github"
-	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/steal"
-	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/updates"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/github"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/updates"
 	"github.com/bwmarrin/discordgo"
 )
 

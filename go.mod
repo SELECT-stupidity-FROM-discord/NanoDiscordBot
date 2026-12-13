@@ -1,4 +1,4 @@
-module github.com/SELECT-stupidity-FROM-discord/NanoDiscBot
+module github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot
 
 go 1.27.5
 
