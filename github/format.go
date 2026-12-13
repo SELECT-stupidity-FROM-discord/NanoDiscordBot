@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -17,9 +18,13 @@ const (
 	purple = 0x8957e5
 	blue   = 0x2f81f7
 	grey   = 0x6e7681
+	gold   = 0xe3b341
 )
 
-var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+var (
+	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+	milestones  sync.Map
+)
 
 func Embed(event string, p Payload) *discordgo.MessageEmbed {
 	m := describe(event, p)
@@ -65,6 +70,12 @@ func describe(event string, p Payload) *discordgo.MessageEmbed {
 		colors := map[string]int{"opened": green, "reopened": green, "closed": purple}
 		if color, ok := colors[p.Action]; ok {
 			return embed("Issue "+p.Action+": "+label(p.Issue), p.Issue.HTMLURL, p.Issue.Body, color)
+		}
+	case "star":
+		if stars := p.Repository.Stars; p.Action == "created" && stars%50 == 0 {
+			if _, announced := milestones.LoadOrStore(stars, true); !announced {
+				return embed(fmt.Sprintf("⭐ %s reached %d stars", p.Repository.FullName, stars), p.Repository.HTMLURL+"/stargazers", "", gold)
+			}
 		}
 	case "create":
 		return embed("Created "+p.RefType+" "+p.Ref, p.Repository.HTMLURL+"/tree/"+(&url.URL{Path: p.Ref}).EscapedPath(), "", green)

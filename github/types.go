@@ -24,6 +24,7 @@ type User struct {
 type Repo struct {
 	FullName string `json:"full_name"`
 	HTMLURL  string `json:"html_url"`
+	Stars    int    `json:"stargazers_count"`
 }
 
 type Commit struct {
