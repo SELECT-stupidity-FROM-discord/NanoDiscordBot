@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"regexp"
+	"strings"
 
 	"github.com/bwmarrin/discordgo"
 )
@@ -32,6 +33,9 @@ func parseEmojis(text string) []emoji {
 
 func addEmoji(s *discordgo.Session, guildID string, e emoji) error {
 	data, err := download(e.url)
+	if err != nil {
+		data, err = download(strings.Replace(e.url, ".gif", ".webp?animated=true", 1))
+	}
 	if err != nil {
 		return err
 	}
