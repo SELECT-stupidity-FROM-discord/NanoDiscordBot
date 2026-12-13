@@ -26,7 +26,7 @@ func card(v view) []discordgo.MessageComponent {
 	accent := 0xff4a2b
 	body := []discordgo.MessageComponent{
 		discordgo.Section{
-			Components: []discordgo.MessageComponent{text("## " + v.name + "\nSteals emojis and stickers, and keeps an eye on your repo.")},
+			Components: []discordgo.MessageComponent{text("## " + v.name + "\nSteals emojis and stickers, and keeps an eye on NanoYomi's repo.")},
 			Accessory:  discordgo.Thumbnail{Media: discordgo.UnfurledMediaItem{URL: v.avatar}},
 		},
 		discordgo.Separator{},
