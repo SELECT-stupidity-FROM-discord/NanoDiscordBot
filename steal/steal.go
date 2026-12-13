@@ -18,7 +18,8 @@ func steal(s *discordgo.Session, guildID, text string, stickers []*discordgo.Sti
 	if len(lines) == 0 {
 		return "Nothing to steal: no custom emoji or sticker found."
 	}
-	return strings.Join(lines, "\n")
+	out := []rune(strings.Join(lines, "\n"))
+	return string(out[:min(len(out), 2000)])
 }
 
 func report(kind, name string, err error) string {
