@@ -21,13 +21,20 @@ var Command = &discordgo.ApplicationCommand{
 	}},
 }
 
+var TestCommand = &discordgo.ApplicationCommand{
+	Name:                     "welcome-test",
+	Description:              "See your own welcome banner",
+	DefaultMemberPermissions: &manageServer,
+	Contexts:                 &[]discordgo.InteractionContextType{discordgo.InteractionContextGuild},
+}
+
 func (w *Welcomer) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	if i.Type != discordgo.InteractionApplicationCommand || i.ApplicationCommandData().Name != Command.Name {
+	if i.Type != discordgo.InteractionApplicationCommand {
 		return
 	}
-	channelID := i.ChannelID
-	if options := i.ApplicationCommandData().Options; len(options) > 0 {
-		channelID = options[0].ChannelValue(nil).ID
+	data := i.ApplicationCommandData()
+	if data.Name != Command.Name && data.Name != TestCommand.Name {
+		return
 	}
 	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
@@ -38,8 +45,23 @@ func (w *Welcomer) OnInteraction(s *discordgo.Session, i *discordgo.InteractionC
 		return
 	}
 	i.Member.GuildID = i.GuildID
-	reply := w.choose(s, channelID, i.Member)
-	if _, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &reply}); err != nil {
+	var reply string
+	var files []*discordgo.File
+	if data.Name == TestCommand.Name {
+		if banner, err := w.card(s, i.Member); err != nil {
+			log.Print(err)
+			reply = "❌ Couldn't draw the banner."
+		} else {
+			files = []*discordgo.File{banner}
+		}
+	} else {
+		channelID := i.ChannelID
+		if len(data.Options) > 0 {
+			channelID = data.Options[0].ChannelValue(nil).ID
+		}
+		reply = w.choose(s, channelID, i.Member)
+	}
+	if _, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &reply, Files: files}); err != nil {
 		log.Print(err)
 	}
 }

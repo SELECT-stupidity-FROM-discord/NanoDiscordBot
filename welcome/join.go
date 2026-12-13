@@ -34,26 +34,31 @@ func (w *Welcomer) OnJoin(s *discordgo.Session, e *discordgo.GuildMemberAdd) {
 }
 
 func (w *Welcomer) post(s *discordgo.Session, channelID, content string, m *discordgo.Member) error {
-	avatar, err := fetch(strings.Replace(m.AvatarURL("256"), ".gif", ".png", 1))
+	banner, err := w.card(s, m)
 	if err != nil {
 		return err
 	}
+	_, err = s.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{Content: content, Files: []*discordgo.File{banner}})
+	return err
+}
+
+func (w *Welcomer) card(s *discordgo.Session, m *discordgo.Member) (*discordgo.File, error) {
+	avatar, err := fetch(strings.Replace(m.AvatarURL("256"), ".gif", ".png", 1))
+	if err != nil {
+		return nil, err
+	}
 	guild, err := s.State.Guild(m.GuildID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	s.State.RLock()
 	number := guild.MemberCount
 	s.State.RUnlock()
 	banner, err := w.Banner.Render(avatar, m.DisplayName(), m.User.Username, number)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = s.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{
-		Content: content,
-		Files:   []*discordgo.File{{Name: "welcome.png", ContentType: "image/png", Reader: bytes.NewReader(banner)}},
-	})
-	return err
+	return &discordgo.File{Name: "welcome.png", ContentType: "image/png", Reader: bytes.NewReader(banner)}, nil
 }
 
 func fetch(url string) (image.Image, error) {

@@ -61,7 +61,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, welcome.Command, help.Command))
+	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, help.Command))
 	if err != nil {
 		log.Fatal(err)
 	}
