@@ -3,6 +3,7 @@ package github
 import (
 	"cmp"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -66,7 +67,7 @@ func describe(event string, p Payload) *discordgo.MessageEmbed {
 			return embed("Issue "+p.Action+": "+label(p.Issue), p.Issue.HTMLURL, p.Issue.Body, color)
 		}
 	case "create":
-		return embed("Created "+p.RefType+" "+p.Ref, p.Repository.HTMLURL+"/tree/"+p.Ref, "", green)
+		return embed("Created "+p.RefType+" "+p.Ref, p.Repository.HTMLURL+"/tree/"+(&url.URL{Path: p.Ref}).EscapedPath(), "", green)
 	case "delete":
 		return embed("Deleted "+p.RefType+" "+p.Ref, p.Repository.HTMLURL+"/branches", "", grey)
 	case "release":
