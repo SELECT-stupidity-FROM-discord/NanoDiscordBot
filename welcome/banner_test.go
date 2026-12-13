@@ -20,9 +20,20 @@ func TestBanner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	face, name := b.fit(strings.Repeat("Wide", 20))
-	if font.MeasureString(face, name).Ceil() > nameWidth || !strings.HasSuffix(name, "…") {
-		t.Errorf("long name not trimmed: %q", name)
+	if size, lines := b.wrap("Sora"); size != 92 || len(lines) != 1 {
+		t.Errorf("short name: %v %q", size, lines)
+	}
+	for _, name := range []string{"SELECT stupidity FROM discord", "this_is_a_really_long_username", strings.Repeat("W", 32)} {
+		size, lines := b.wrap(name)
+		got := strings.ReplaceAll(strings.Join(lines, ""), " ", "")
+		if len(lines) != 2 || got != strings.ReplaceAll(name, " ", "") {
+			t.Errorf("%q wrapped as %q", name, lines)
+		}
+		for _, line := range lines {
+			if font.MeasureString(face(b.heavy, size), line).Ceil() > nameWidth {
+				t.Errorf("%q is too wide", line)
+			}
+		}
 	}
 	if covers(b.heavy, "ゆき") || !covers(b.heavy, "Sora") {
 		t.Error("glyph coverage check is wrong")

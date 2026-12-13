@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"strings"
 
 	"github.com/dustin/go-humanize"
 	xdraw "golang.org/x/image/draw"
@@ -73,34 +74,54 @@ func (b *Banner) Render(avatar image.Image, name, username string, number int) (
 	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), avatar, avatar.Bounds(), xdraw.Src, nil)
 	draw.DrawMask(canvas, spot, scaled, image.Point{}, disc(spot.Dx()), image.Point{}, draw.Over)
 
-	write(canvas, orange, face(b.bold, 28), 448, 175, 183, "WELCOME TO NANO")
 	if !covers(b.heavy, name) {
 		name = username
 	}
-	nameFace, name := b.fit(name)
-	write(canvas, cream, nameFace, 448, 283, -171, name)
-	write(canvas, sand, face(b.demi, 29), 446, 342, 0, "Member #"+humanize.Comma(int64(number)))
+	size, lines := b.wrap(name)
+	capHeight, lineHeight := size*0.708, size*1.08
+	block := capHeight + lineHeight*float64(len(lines)-1)
+	top := int(208 - block/2)
+	write(canvas, orange, face(b.bold, 28), 448, top, 183, "WELCOME TO NANO")
+	for i, line := range lines {
+		y := float64(top+43) + capHeight + lineHeight*float64(i)
+		write(canvas, cream, face(b.heavy, size), 448, int(y), fixed.Int26_6(-size*1.86), line)
+	}
+	write(canvas, sand, face(b.demi, 29), 446, int(float64(top+102)+block), 0, "Member #"+humanize.Comma(int64(number)))
 
 	var out bytes.Buffer
 	err := png.Encode(&out, canvas)
 	return out.Bytes(), err
 }
 
-func (b *Banner) fit(name string) (font.Face, string) {
-	size := 92.0
-	f := face(b.heavy, size)
-	for size > 48 && font.MeasureString(f, name).Ceil() > nameWidth {
-		size -= 4
-		f = face(b.heavy, size)
+func (b *Banner) wrap(name string) (float64, []string) {
+	for size := 92.0; ; size -= 4 {
+		lines := split(face(b.heavy, size), name)
+		if len(lines) == 1 || len(lines) == 2 && size <= 72 || size <= 24 {
+			return size, lines
+		}
 	}
-	if font.MeasureString(f, name).Ceil() <= nameWidth {
-		return f, name
+}
+
+func split(f font.Face, name string) []string {
+	var lines []string
+	runes := []rune(strings.TrimSpace(name))
+	for len(runes) > 0 {
+		n := len(runes)
+		for n > 1 && font.MeasureString(f, string(runes[:n])).Ceil() > nameWidth {
+			n--
+		}
+		if n < len(runes) {
+			for i := n; i > 0; i-- {
+				if runes[i] == ' ' || strings.ContainsRune("_.-", runes[i-1]) {
+					n = i
+					break
+				}
+			}
+		}
+		lines = append(lines, strings.TrimSpace(string(runes[:n])))
+		runes = []rune(strings.TrimSpace(string(runes[n:])))
 	}
-	runes := []rune(name)
-	for font.MeasureString(f, string(runes)+"…").Ceil() > nameWidth {
-		runes = runes[:len(runes)-1]
-	}
-	return f, string(runes) + "…"
+	return lines
 }
 
 func write(dst draw.Image, ink image.Image, f font.Face, x, y int, tracking fixed.Int26_6, s string) {
