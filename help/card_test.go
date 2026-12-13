@@ -24,7 +24,7 @@ func TestCard(t *testing.T) {
 				t.Errorf("%s: missing %q", page, s)
 			}
 		}
-		if n := strings.Count(got, `"style":1`); n != 1 {
+		if n := strings.Count(got, `"style":4`); n != 1 {
 			t.Errorf("%s: %d highlighted tabs", page, n)
 		}
 		if n := strings.Count(got, `"type":`); n > 40 {

@@ -23,7 +23,7 @@ type view struct {
 }
 
 func card(v view) []discordgo.MessageComponent {
-	accent := 0x5865f2
+	accent := 0xff4a2b
 	body := []discordgo.MessageComponent{
 		discordgo.Section{
 			Components: []discordgo.MessageComponent{text("## " + v.name + "\nSteals emojis and stickers, and keeps an eye on your repo.")},
@@ -84,7 +84,7 @@ func (v view) tabs() discordgo.ActionsRow {
 	for _, tab := range [][2]string{{"home", "Overview"}, {"steal", "Steal"}, {"github", "GitHub"}} {
 		style := discordgo.SecondaryButton
 		if tab[0] == v.page {
-			style = discordgo.PrimaryButton
+			style = discordgo.DangerButton
 		}
 		row.Components = append(row.Components, discordgo.Button{Style: style, Label: tab[1], CustomID: prefix + tab[0]})
 	}
