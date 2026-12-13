@@ -2,11 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/github"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/steal"
 	"github.com/bwmarrin/discordgo"
 )
@@ -28,7 +32,18 @@ func main() {
 		log.Fatal(err)
 	}
 
+	mux := http.NewServeMux()
+	mux.Handle("POST /github", github.Handler(cfg.webhookSecret, func(m *discordgo.MessageEmbed) error {
+		_, err := s.ChannelMessageSendEmbed(cfg.channelID, m)
+		return err
+	}))
+	server := &http.Server{Addr: cfg.addr, Handler: mux, ReadTimeout: 15 * time.Second}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	<-ctx.Done()
+	context.AfterFunc(ctx, func() { server.Close() })
+	log.Printf("listening on %s", cfg.addr)
+	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Print(err)
+	}
 }

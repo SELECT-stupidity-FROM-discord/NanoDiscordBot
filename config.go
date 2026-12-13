@@ -7,19 +7,18 @@ import (
 )
 
 type config struct {
-	discordToken, channelID, githubToken, repo, statePath string
+	discordToken, channelID, webhookSecret, addr string
 }
 
 func loadConfig() config {
 	c := config{
-		discordToken: os.Getenv("DISCORD_TOKEN"),
-		channelID:    os.Getenv("DISCORD_CHANNEL_ID"),
-		githubToken:  os.Getenv("GITHUB_TOKEN"),
-		repo:         cmp.Or(os.Getenv("GITHUB_REPO"), "SELECT-stupidity-FROM-discord/NanoYomi"),
-		statePath:    cmp.Or(os.Getenv("STATE_FILE"), "state.json"),
+		discordToken:  os.Getenv("DISCORD_TOKEN"),
+		channelID:     os.Getenv("DISCORD_CHANNEL_ID"),
+		webhookSecret: os.Getenv("GITHUB_WEBHOOK_SECRET"),
+		addr:          cmp.Or(os.Getenv("ADDR"), ":8080"),
 	}
-	if c.discordToken == "" || c.channelID == "" {
-		log.Fatal("set DISCORD_TOKEN and DISCORD_CHANNEL_ID")
+	if c.discordToken == "" || c.channelID == "" || c.webhookSecret == "" {
+		log.Fatal("set DISCORD_TOKEN, DISCORD_CHANNEL_ID and GITHUB_WEBHOOK_SECRET")
 	}
 	return c
 }
