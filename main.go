@@ -11,12 +11,14 @@ import (
 	"time"
 
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/github"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/help"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/updates"
 	"github.com/bwmarrin/discordgo"
 )
 
 func main() {
+	started := time.Now()
 	cfg := loadConfig()
 	s, err := discordgo.New("Bot " + cfg.discordToken)
 	if err != nil {
@@ -35,9 +37,19 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command)); err != nil {
+	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, help.Command))
+	if err != nil {
 		log.Fatal(err)
 	}
+	ids := map[string]string{}
+	for _, command := range registered {
+		ids[command.Name] = command.ID
+	}
+	icon, err := help.Icon(s, s.State.User.ID)
+	if err != nil {
+		log.Print(err)
+	}
+	s.AddHandler((&help.Help{Commands: ids, Channel: channels.Get, Icon: icon, Started: started}).OnInteraction)
 
 	mux := http.NewServeMux()
 	mux.Handle("POST /github", github.Handler(cfg.webhookSecret, func(m *discordgo.MessageEmbed) error {
