@@ -12,6 +12,7 @@ import (
 
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/github"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/steal"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscBot/updates"
 	"github.com/bwmarrin/discordgo"
 )
 
@@ -24,18 +25,22 @@ func main() {
 	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages
 	s.AddHandler(steal.OnInteraction)
 	s.AddHandler(steal.OnReply)
+	channels, err := updates.Load("channels.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+	s.AddHandler(channels.OnInteraction)
 	if err := s.Open(); err != nil {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", steal.Commands); err != nil {
+	if _, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command)); err != nil {
 		log.Fatal(err)
 	}
 
 	mux := http.NewServeMux()
 	mux.Handle("POST /github", github.Handler(cfg.webhookSecret, func(m *discordgo.MessageEmbed) error {
-		_, err := s.ChannelMessageSendEmbed(cfg.channelID, m)
-		return err
+		return channels.Send(s, m)
 	}))
 	server := &http.Server{Addr: cfg.addr, Handler: mux, ReadTimeout: 15 * time.Second}
 
