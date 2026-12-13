@@ -44,10 +44,12 @@ func card(v view) []discordgo.MessageComponent {
 }
 
 func (v view) overview() []discordgo.MessageComponent {
-	status := fmt.Sprintf("### Under the hood\nStarted <t:%d:R>", v.started.Unix())
+	ping := "measuring"
 	if v.ping > 0 {
-		status = fmt.Sprintf("### Under the hood\nGateway ping %d ms, started <t:%d:R>", v.ping.Milliseconds(), v.started.Unix())
+		ping = fmt.Sprintf("%d ms", v.ping.Milliseconds())
 	}
+	up := time.Since(v.started)
+	status := fmt.Sprintf("### Status\n📶 Gateway ping: %s\n⏱️ Uptime: %dh %dm", ping, int(up.Hours()), int(up.Minutes())%60)
 	return []discordgo.MessageComponent{
 		text(fmt.Sprintf("### Steal\n%s copies custom emojis into this server.\nFor stickers, reply to one with <@%s> `steal`.", v.command("steal"), v.botID)),
 		discordgo.Separator{},
