@@ -1,6 +1,7 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -74,7 +75,7 @@ func (c *Client) describe(ctx context.Context, e Event) *discordgo.MessageEmbed 
 		return embed(fmt.Sprintf("Deleted %s %s", p.RefType, p.Ref), c.web("branches"), "", grey)
 	case "ReleaseEvent":
 		if p.Action == "published" {
-			return embed("Release "+p.Release.TagName+" "+p.Release.Name, p.Release.HTMLURL, p.Release.Body, purple)
+			return embed("Release "+cmp.Or(p.Release.Name, p.Release.TagName), p.Release.HTMLURL, p.Release.Body, purple)
 		}
 	}
 	return nil
@@ -82,17 +83,17 @@ func (c *Client) describe(ctx context.Context, e Event) *discordgo.MessageEmbed 
 
 func (c *Client) push(ctx context.Context, p Payload) *discordgo.MessageEmbed {
 	branch := strings.TrimPrefix(p.Ref, "refs/heads/")
-	var cmp comparison
-	if err := c.get(ctx, "compare/"+p.Before+"..."+p.Head, &cmp); err != nil {
+	var diff comparison
+	if err := c.get(ctx, "compare/"+p.Before+"..."+p.Head, &diff); err != nil {
 		log.Print(err)
 		return embed("Pushed to "+branch, c.web("commit/"+p.Head), "", grey)
 	}
 	var body strings.Builder
-	for _, commit := range cmp.Commits[max(0, len(cmp.Commits)-10):] {
+	for _, commit := range diff.Commits[max(0, len(diff.Commits)-10):] {
 		line, _, _ := strings.Cut(commit.Commit.Message, "\n")
 		fmt.Fprintf(&body, "[`%.7s`](%s) %s\n", commit.SHA, c.web("commit/"+commit.SHA), clip(line, 72))
 	}
-	return embed(fmt.Sprintf("Pushed %d commit(s) to %s", cmp.TotalCommits, branch), cmp.HTMLURL, body.String(), grey)
+	return embed(fmt.Sprintf("Pushed %d commit(s) to %s", diff.TotalCommits, branch), diff.HTMLURL, body.String(), grey)
 }
 
 func (c *Client) pull(ctx context.Context, p Payload) *discordgo.MessageEmbed {
