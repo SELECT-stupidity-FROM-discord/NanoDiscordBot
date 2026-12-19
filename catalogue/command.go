@@ -18,30 +18,67 @@ var Command = &discordgo.ApplicationCommand{
 	Description: "Browse your NanoYomi library",
 	Contexts:    &[]discordgo.InteractionContextType{discordgo.InteractionContextGuild},
 	Options: []*discordgo.ApplicationCommandOption{{
+		Type:         discordgo.ApplicationCommandOptionString,
+		Name:         "category",
+		Description:  "Only one of your categories",
+		Autocomplete: true,
+		MaxLength:    100,
+	}, {
 		Type:        discordgo.ApplicationCommandOptionBoolean,
 		Name:        "nsfw",
 		Description: "Include NSFW series. Only you see them outside NSFW channels",
 	}},
 }
 
+type shelf struct {
+	owner    string
+	nsfw     bool
+	category int64
+}
+
 func (l *Link) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	switch {
 	case i.Type == discordgo.InteractionApplicationCommand && i.ApplicationCommandData().Name == Command.Name:
 		l.open(s, i)
+	case i.Type == discordgo.InteractionApplicationCommandAutocomplete && i.ApplicationCommandData().Name == Command.Name:
+		l.suggest(s, i)
 	case i.Type == discordgo.InteractionMessageComponent && strings.HasPrefix(i.MessageComponentData().CustomID, prefix):
 		l.turn(s, i)
 	}
 }
 
 func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	options := i.ApplicationCommandData().Options
-	nsfw := len(options) > 0 && options[0].BoolValue()
-	if !l.Hub.Online(i.Member.User.ID) {
+	view := shelf{owner: i.Member.User.ID, category: everything}
+	var pick string
+	for _, o := range i.ApplicationCommandData().Options {
+		switch o.Name {
+		case "category":
+			pick = strings.TrimSpace(o.StringValue())
+		case "nsfw":
+			view.nsfw = o.BoolValue()
+		}
+	}
+	if !l.Hub.Online(view.owner) {
 		whisper(s, i, offline)
 		return
 	}
+	// Looked up before replying, since an NSFW category decides who may see the reply.
+	if pick != "" {
+		list, err := l.categories(view.owner)
+		if err != nil {
+			log.Print(err)
+			whisper(s, i, "❌ Couldn't read your categories. Try again, and restart NanoYomi if it keeps happening.")
+			return
+		}
+		found, ok := match(list, pick)
+		if !ok {
+			whisper(s, i, "You don't have that category. Pick one from the suggestions.")
+			return
+		}
+		view.category, view.nsfw = found.ID, view.nsfw || found.NSFW
+	}
 	var flags discordgo.MessageFlags
-	if nsfw && !adult(s, i.ChannelID) {
+	if view.nsfw && !adult(s, i.ChannelID) {
 		flags = discordgo.MessageFlagsEphemeral
 	}
 	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
@@ -52,25 +89,25 @@ func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		log.Print(err)
 		return
 	}
-	l.show(s, i, nsfw, 0)
+	l.show(s, i, view, 0)
 }
 
 func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	owner, nsfw, action, page, ok := parseID(i.MessageComponentData().CustomID)
+	view, action, page, ok := parseID(i.MessageComponentData().CustomID)
 	private := i.Message != nil && i.Message.Flags&discordgo.MessageFlagsEphemeral != 0
 	switch {
 	case !ok:
 		return
-	case i.Member.User.ID != owner:
+	case i.Member.User.ID != view.owner:
 		whisper(s, i, "That's someone else's library. Run /catalogue to browse yours.")
 		return
 	case action == "stop":
 		stop(s, i)
 		return
-	case nsfw && !private && !adult(s, i.ChannelID):
+	case view.nsfw && !private && !adult(s, i.ChannelID):
 		whisper(s, i, "This channel isn't marked NSFW any more. Run /catalogue again.")
 		return
-	case !l.Hub.Online(owner):
+	case !l.Hub.Online(view.owner):
 		whisper(s, i, offline)
 		return
 	}
@@ -79,7 +116,7 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		log.Print(err)
 		return
 	}
-	l.show(s, i, nsfw, page)
+	l.show(s, i, view, page)
 }
 
 const offline = "Your NanoYomi isn't connected. Open it, then go to Settings → Accounts & sync → Discord."
@@ -89,8 +126,8 @@ type edit struct {
 	Flags discordgo.MessageFlags `json:"flags"`
 }
 
-func (l *Link) show(s *discordgo.Session, i *discordgo.InteractionCreate, nsfw bool, page int) {
-	body, files, err := l.fill(i, nsfw, page)
+func (l *Link) show(s *discordgo.Session, i *discordgo.InteractionCreate, view shelf, page int) {
+	body, files, err := l.fill(i, view, page)
 	if err != nil {
 		log.Print(err)
 		message := "❌ Couldn't load the library."
@@ -129,14 +166,13 @@ func publish(s *discordgo.Session, i *discordgo.Interaction, body []discordgo.Me
 	return err
 }
 
-func (l *Link) fill(i *discordgo.InteractionCreate, nsfw bool, page int) ([]discordgo.MessageComponent, []*discordgo.File, error) {
-	userID := i.Member.User.ID
-	got, err := l.Hub.ask(userID, request{NSFW: nsfw, Page: page, PerPage: perPage})
+func (l *Link) fill(i *discordgo.InteractionCreate, view shelf, page int) ([]discordgo.MessageComponent, []*discordgo.File, error) {
+	got, err := l.Hub.ask(view.owner, request{NSFW: view.nsfw, Page: page, PerPage: perPage, Category: view.category}, patience)
 	if err != nil {
 		return nil, nil, err
 	}
 	if got.Total == 0 {
-		return []discordgo.MessageComponent{discordgo.TextDisplay{Content: "Nothing to show in your library yet."}}, nil, nil
+		return []discordgo.MessageComponent{discordgo.TextDisplay{Content: "Nothing to show here yet."}}, nil, nil
 	}
 	got.Items = got.Items[:min(len(got.Items), perPage)]
 	picture, err := render(got.Items)
@@ -144,21 +180,25 @@ func (l *Link) fill(i *discordgo.InteractionCreate, nsfw bool, page int) ([]disc
 		return nil, nil, err
 	}
 	files := []*discordgo.File{{Name: "catalogue.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(picture)}}
-	return card(i.Member.DisplayName(), userID, nsfw, got), files, nil
+	return card(i.Member.DisplayName(), view, got), files, nil
 }
 
-func card(name, userID string, nsfw bool, got reply) []discordgo.MessageComponent {
+func card(name string, view shelf, got reply) []discordgo.MessageComponent {
+	title := name + "'s library"
+	if got.Category != "" {
+		title += " · " + got.Category
+	}
 	accent := 0xff4a2b
 	return []discordgo.MessageComponent{discordgo.Container{AccentColor: &accent, Components: []discordgo.MessageComponent{
-		discordgo.TextDisplay{Content: fmt.Sprintf("### %s's library\n-# %d series · page %d of %d", name, got.Total, got.Page+1, got.Pages)},
+		discordgo.TextDisplay{Content: fmt.Sprintf("### %s\n-# %d series · page %d of %d", title, got.Total, got.Page+1, got.Pages)},
 		discordgo.MediaGallery{Items: []discordgo.MediaGalleryItem{{Media: discordgo.UnfurledMediaItem{URL: "attachment://catalogue.jpg"}}}},
-		buttons(userID, nsfw, got.Page, got.Pages),
+		buttons(view, got.Page, got.Pages),
 	}}}
 }
 
-func buttons(owner string, nsfw bool, page, pages int) discordgo.ActionsRow {
+func buttons(view shelf, page, pages int) discordgo.ActionsRow {
 	button := func(action, label string, to int, off bool) discordgo.Button {
-		return discordgo.Button{Style: discordgo.SecondaryButton, Label: label, CustomID: makeID(owner, nsfw, action, to), Disabled: off}
+		return discordgo.Button{Style: discordgo.SecondaryButton, Label: label, CustomID: makeID(view, action, to), Disabled: off}
 	}
 	start, end := page <= 0, page >= pages-1
 	halt := button("stop", "⏹ Stop", page, false)
@@ -197,18 +237,19 @@ func withoutButtons(body []discordgo.MessageComponent) []discordgo.MessageCompon
 }
 
 // Button ids must differ even when two buttons lead to the same page.
-func makeID(owner string, nsfw bool, action string, page int) string {
-	return fmt.Sprintf("%s%s:%t:%s:%d", prefix, owner, nsfw, action, page)
+func makeID(view shelf, action string, page int) string {
+	return fmt.Sprintf("%s%s:%t:%d:%s:%d", prefix, view.owner, view.nsfw, view.category, action, page)
 }
 
-func parseID(id string) (owner string, nsfw bool, action string, page int, ok bool) {
+func parseID(id string) (view shelf, action string, page int, ok bool) {
 	parts := strings.Split(strings.TrimPrefix(id, prefix), ":")
-	if len(parts) != 4 {
+	if len(parts) != 5 {
 		return
 	}
 	nsfw, err1 := strconv.ParseBool(parts[1])
-	page, err2 := strconv.Atoi(parts[3])
-	return parts[0], nsfw, parts[2], page, err1 == nil && err2 == nil
+	category, err2 := strconv.ParseInt(parts[2], 10, 64)
+	page, err3 := strconv.Atoi(parts[4])
+	return shelf{parts[0], nsfw, category}, parts[3], page, err1 == nil && err2 == nil && err3 == nil
 }
 
 func adult(s *discordgo.Session, channelID string) bool {

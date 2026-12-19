@@ -78,11 +78,11 @@ func TestSignInConnectAndAsk(t *testing.T) {
 		app.ReadJSON(&ask)
 		app.WriteJSON(reply{ID: ask.ID, Total: 1, Pages: 1, Items: []item{{Title: "Bad Business"}}})
 	}()
-	got, err := l.Hub.ask("42", request{PerPage: perPage})
+	got, err := l.Hub.ask("42", request{PerPage: perPage}, patience)
 	if err != nil || got.Total != 1 || got.Items[0].Title != "Bad Business" {
 		t.Fatalf("got %+v, %v", got, err)
 	}
-	if _, err := l.Hub.ask("7", request{}); err != errOffline {
+	if _, err := l.Hub.ask("7", request{}, patience); err != errOffline {
 		t.Fatalf("stranger: %v", err)
 	}
 }
@@ -90,10 +90,10 @@ func TestSignInConnectAndAsk(t *testing.T) {
 func TestButtons(t *testing.T) {
 	for page := range 3 {
 		seen := map[string]bool{}
-		for _, part := range buttons("42", true, page, 3).Components {
+		for _, part := range buttons(shelf{"42", true, 7}, page, 3).Components {
 			b := part.(discordgo.Button)
-			owner, nsfw, _, _, ok := parseID(b.CustomID)
-			if !ok || owner != "42" || !nsfw || seen[b.CustomID] {
+			view, _, _, ok := parseID(b.CustomID)
+			if !ok || view != (shelf{"42", true, 7}) || seen[b.CustomID] {
 				t.Fatalf("page %d: bad or repeated id %q", page, b.CustomID)
 			}
 			seen[b.CustomID] = true
@@ -102,7 +102,7 @@ func TestButtons(t *testing.T) {
 			t.Fatal(len(seen), "buttons")
 		}
 	}
-	if _, _, _, _, ok := parseID("cat:42:true:0"); ok {
+	if _, _, _, ok := parseID("cat:42:true:next:1"); ok {
 		t.Fatal("accepted a short id")
 	}
 }
@@ -124,14 +124,35 @@ func TestStopKeepsThePicture(t *testing.T) {
 }
 
 func TestCard(t *testing.T) {
-	raw, err := json.Marshal(edit{WebhookEdit: discordgo.WebhookEdit{Components: &[]discordgo.MessageComponent{card("Sora", "42", false, reply{Total: 21, Page: 1, Pages: 3})[0]}}, Flags: discordgo.MessageFlagsIsComponentsV2})
+	raw, err := json.Marshal(edit{WebhookEdit: discordgo.WebhookEdit{Components: &[]discordgo.MessageComponent{card("Sora", shelf{"42", false, everything}, reply{Total: 21, Page: 1, Pages: 3, Category: "Reading"})[0]}}, Flags: discordgo.MessageFlagsIsComponentsV2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"flags":32768`, "attachment://catalogue.jpg", "21 series · page 2 of 3", "cat:42:false:previous:0", "cat:42:false:next:2", "cat:42:false:last:2"} {
+	for _, want := range []string{`"flags":32768`, "attachment://catalogue.jpg", "Sora's library · Reading", "21 series · page 2 of 3", "cat:42:false:-1:previous:0", "cat:42:false:-1:next:2"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("missing %q in %s", want, raw)
 		}
+	}
+}
+
+func TestCategoryChoices(t *testing.T) {
+	list := []category{{ID: 1, Name: "Reading"}, {ID: 2, Name: "Adult", NSFW: true}}
+	if got := choices(list, "ad", nil); len(got) != 2 {
+		t.Fatal("want both Reading and Adult", len(got))
+	}
+	if got := choices(list, "adu", nil); len(got) != 1 || got[0].Name != "Adult (NSFW)" || got[0].Value != "#2" {
+		t.Fatalf("%+v", got[0])
+	}
+	if got := choices(nil, "", errOffline); len(got) != 1 || got[0].Value != "#none" {
+		t.Fatal("offline needs a placeholder")
+	}
+	for _, pick := range []string{"#2", "adult"} {
+		if c, ok := match(list, pick); !ok || !c.NSFW {
+			t.Fatal("did not match", pick)
+		}
+	}
+	if _, ok := match(list, "#none"); ok {
+		t.Fatal("matched the placeholder")
 	}
 }
 

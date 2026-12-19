@@ -20,18 +20,22 @@ const (
 )
 
 type request struct {
-	ID      int  `json:"id"`
-	NSFW    bool `json:"nsfw"`
-	Page    int  `json:"page"`
-	PerPage int  `json:"per_page"`
+	ID       int    `json:"id"`
+	Kind     string `json:"kind,omitempty"`
+	NSFW     bool   `json:"nsfw"`
+	Page     int    `json:"page"`
+	PerPage  int    `json:"per_page"`
+	Category int64  `json:"category"`
 }
 
 type reply struct {
-	ID    int    `json:"id"`
-	Page  int    `json:"page"`
-	Pages int    `json:"pages"`
-	Total int    `json:"total"`
-	Items []item `json:"items"`
+	ID         int        `json:"id"`
+	Page       int        `json:"page"`
+	Pages      int        `json:"pages"`
+	Total      int        `json:"total"`
+	Items      []item     `json:"items"`
+	Category   string     `json:"category"`
+	Categories []category `json:"categories"`
 }
 
 type item struct {
@@ -133,7 +137,7 @@ func (p *peer) ping() {
 	}
 }
 
-func (h *Hub) ask(userID string, ask request) (reply, error) {
+func (h *Hub) ask(userID string, ask request, wait time.Duration) (reply, error) {
 	p := h.get(userID)
 	if p == nil {
 		return reply{}, errOffline
@@ -159,7 +163,7 @@ func (h *Hub) ask(userID string, ask request) (reply, error) {
 		return got, nil
 	case <-p.gone:
 		return reply{}, errOffline
-	case <-time.After(patience):
+	case <-time.After(wait):
 		return reply{}, errSlow
 	}
 }
