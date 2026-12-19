@@ -21,7 +21,6 @@ func board(rows []row) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, 1200, 278+104*max(2, len(rows))))
 	draw.Draw(img, img.Bounds(), paper, image.Point{}, draw.Src)
 	write(img, bold, 82, ink, 52, 89, left, "Leaderboard")
-	write(img, script, 50, blue, 1144, 96, right, "All time")
 	rule := func(ink image.Image, y, height int) {
 		draw.Draw(img, image.Rect(56, y, 1144, y+height), ink, image.Point{}, draw.Src)
 	}
