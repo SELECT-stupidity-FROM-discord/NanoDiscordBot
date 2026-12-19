@@ -19,34 +19,6 @@ const (
 	patience  = 30 * time.Second
 )
 
-type request struct {
-	ID       int    `json:"id"`
-	Kind     string `json:"kind,omitempty"`
-	NSFW     bool   `json:"nsfw"`
-	Page     int    `json:"page"`
-	PerPage  int    `json:"per_page"`
-	Category int64  `json:"category"`
-}
-
-type reply struct {
-	ID         int        `json:"id"`
-	Page       int        `json:"page"`
-	Pages      int        `json:"pages"`
-	Total      int        `json:"total"`
-	Items      []item     `json:"items"`
-	Category   string     `json:"category"`
-	Categories []category `json:"categories"`
-}
-
-type item struct {
-	Title    string   `json:"title"`
-	Source   string   `json:"source"`
-	Unread   int      `json:"unread"`
-	CaughtUp bool     `json:"caught_up"`
-	Read     *float64 `json:"read"`
-	Cover    []byte   `json:"cover"`
-}
-
 type peer struct {
 	conn    *websocket.Conn
 	gone    chan struct{}
