@@ -43,6 +43,7 @@ var Commands = []*discordgo.ApplicationCommand{
 	everywhere("random", "A series with chapters left to read", categoryOption, nsfwOption),
 	everywhere("stats", "Your library in numbers", nsfwOption),
 	everywhere("compare", "See which series you and someone else both have", userOption),
+	everywhere("pings", "Get a DM when something you're reading updates", enabledOption, nsfwOption),
 }
 
 func everywhere(name, description string, options ...*discordgo.ApplicationCommandOption) *discordgo.ApplicationCommand {
@@ -73,6 +74,8 @@ func (l *Link) handle(s *discordgo.Session, i *discordgo.InteractionCreate, mark
 			l.stats(s, i, marked)
 		case "compare":
 			l.offer(s, i)
+		case "pings":
+			l.pings(s, i)
 		}
 	case discordgo.InteractionApplicationCommandAutocomplete:
 		switch i.ApplicationCommandData().Name {

@@ -37,7 +37,11 @@ type Link struct {
 }
 
 func New(db *sql.DB, clientID, clientSecret, publicURL string) (*Link, error) {
-	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS links (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE)`)
+	_, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS links (user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE);
+		CREATE TABLE IF NOT EXISTS pings (user_id TEXT PRIMARY KEY, nsfw INTEGER NOT NULL);
+		CREATE TABLE IF NOT EXISTS pinged (user_id TEXT NOT NULL, chapter TEXT NOT NULL, PRIMARY KEY (user_id, chapter));
+	`)
 	return &Link{db: db, clientID: clientID, clientSecret: clientSecret, redirect: publicURL + "/link/callback", discord: "https://discord.com", states: map[string]pending{}}, err
 }
 

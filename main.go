@@ -98,6 +98,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go link.Watch(ctx, s)
 	done := make(chan struct{})
 	context.AfterFunc(ctx, func() {
 		timeout, cancel := context.WithTimeout(context.Background(), 8*time.Second)
