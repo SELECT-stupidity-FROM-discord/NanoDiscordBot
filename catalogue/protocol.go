@@ -28,6 +28,7 @@ type reply struct {
 }
 
 type item struct {
+	Key      string   `json:"key"`
 	Title    string   `json:"title"`
 	Source   string   `json:"source"`
 	Unread   int      `json:"unread"`

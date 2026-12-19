@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ type rig struct {
 	s    *discordgo.Session
 	sent []string
 	news []chapter
+	asks atomic.Int32
 }
 
 // A bot with a fake Discord that records what it is sent, and fake NanoYomis for users 7 and 8.
@@ -68,6 +70,7 @@ func newRig(t *testing.T) *rig {
 				if app.ReadJSON(&ask) != nil {
 					return
 				}
+				r.asks.Add(1)
 				got := reply{ID: ask.ID}
 				switch ask.Kind {
 				case "categories":
@@ -84,7 +87,7 @@ func newRig(t *testing.T) *rig {
 				case "fresh":
 					got.Fresh = r.news
 				default:
-					got.Total, got.Pages, got.Items = 1, 1, []item{{Title: "Bad Business", Source: "Comix", Note: "Ch. 2"}}
+					got.Total, got.Pages, got.Items = 1, 1, []item{{Key: "k1", Title: "Bad Business", Source: "Comix", Note: "Ch. 2"}}
 				}
 				if app.WriteJSON(got) != nil {
 					return
@@ -170,6 +173,18 @@ func TestEveryCommand(t *testing.T) {
 		return r.do(t, user, 3, `{"custom_id":"`+id+`","component_type":2}`, false)
 	}
 	wants(t, "page", press("7", "cat:7:false:-1:99:first:0:reading"), `"type":6`, "What reader7 is reading")
+	wants(t, "dropdown", press("7", "cat:7:false:-1:99:first:0:reading"), `"type":3`, `"value":"k1"`, "cat:7:false:-1:99:pick:0:reading")
+	choose := func(user string) string {
+		return r.do(t, user, 3, `{"custom_id":"cat:7:false:-1:99:pick:0:reading","component_type":3,"values":["k1"]}`, false)
+	}
+	wants(t, "picked", choose("7"), `"type":6`, "What reader7 is reading", "attachment://series.jpg", "A story.", "cat:7:false:-1:99:back:0:reading")
+	before := r.asks.Load()
+	wants(t, "picked again", choose("7"), "attachment://series.jpg", "A story.")
+	wants(t, "back", press("7", "cat:7:false:-1:99:back:0:reading"), "attachment://catalogue.jpg", `"value":"k1"`)
+	if r.asks.Load() != before {
+		t.Error("asked NanoYomi again for what was already drawn")
+	}
+	wants(t, "not yours to pick", choose("8"), "someone else's")
 	wants(t, "not yours", press("8", "cat:7:false:-1:99:first:0:reading"), "someone else's")
 	wants(t, "reroll", press("7", "rnd:7:false:-1:k1:again"), `"type":6`, "A random pick")
 	wants(t, "reroll by another", press("8", "rnd:7:false:-1:k1:again"), "someone else's")

@@ -3,6 +3,8 @@ package catalogue
 import (
 	"sync"
 	"time"
+
+	"github.com/bwmarrin/discordgo"
 )
 
 const (
@@ -15,32 +17,37 @@ type drawn struct {
 	got     reply
 }
 
-type session struct {
-	pages map[int]drawn
-	used  time.Time
+// A series opened from a page.
+type opened struct {
+	body []discordgo.MessageComponent
+	name string
+	data []byte
 }
 
-// Pages already drawn, per /catalogue message.
+type session struct {
+	pages  map[int]drawn
+	series map[string]opened
+	used   time.Time
+}
+
+// What was already drawn, per message.
 type cache struct {
 	mu       sync.Mutex
 	sessions map[string]*session
 }
 
-func (c *cache) get(id string, page int) (drawn, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// The caller holds the lock.
+func (c *cache) live(id string) *session {
 	s := c.sessions[id]
 	if s == nil || time.Since(s.used) > keepFor {
-		return drawn{}, false
+		return nil
 	}
 	s.used = time.Now()
-	d, ok := s.pages[page]
-	return d, ok
+	return s
 }
 
-func (c *cache) put(id string, d drawn) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// The caller holds the lock.
+func (c *cache) start(id string) *session {
 	if c.sessions == nil {
 		c.sessions = map[string]*session{}
 	}
@@ -57,11 +64,43 @@ func (c *cache) put(id string, d drawn) {
 		if len(c.sessions) >= keepMost {
 			delete(c.sessions, oldest)
 		}
-		s = &session{pages: map[int]drawn{}}
+		s = &session{pages: map[int]drawn{}, series: map[string]opened{}}
 		c.sessions[id] = s
 	}
-	s.pages[d.got.Page] = d
 	s.used = time.Now()
+	return s
+}
+
+func (c *cache) get(id string, page int) (drawn, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s := c.live(id); s != nil {
+		d, ok := s.pages[page]
+		return d, ok
+	}
+	return drawn{}, false
+}
+
+func (c *cache) put(id string, d drawn) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.start(id).pages[d.got.Page] = d
+}
+
+func (c *cache) opened(id, key string) (opened, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if s := c.live(id); s != nil {
+		o, ok := s.series[key]
+		return o, ok
+	}
+	return opened{}, false
+}
+
+func (c *cache) open(id, key string, o opened) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.start(id).series[key] = o
 }
 
 func (c *cache) forget(id string) {

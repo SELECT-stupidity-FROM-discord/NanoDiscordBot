@@ -58,6 +58,15 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate, marked
 	user, _ := caller(i)
 	view, action, page, ok := parseID(i.MessageComponentData().CustomID)
 	private := i.Message != nil && i.Message.Flags&discordgo.MessageFlagsEphemeral != 0
+	// A choice from the dropdown opens a series; every button shows a page.
+	var key string
+	if values := i.MessageComponentData().Values; action == "pick" && len(values) == 1 {
+		key = values[0]
+	}
+	ready := l.has(view.session, page)
+	if key != "" {
+		_, ready = l.cache.opened(view.session, key)
+	}
 	switch {
 	case !ok:
 		return
@@ -71,11 +80,15 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate, marked
 	case !private && hidden(s, i, marked, view.nsfw) != 0:
 		whisper(s, i, "This channel isn't marked NSFW any more. Run the command again.")
 		return
-	case !l.has(view.session, page) && !l.Hub.Online(view.owner):
+	case !ready && !l.Hub.Online(view.owner):
 		whisper(s, i, offline)
 		return
 	}
-	if redraw(s, i) {
+	switch {
+	case !redraw(s, i):
+	case key != "":
+		l.reveal(s, i, view, page, key)
+	default:
 		l.show(s, i, view, page)
 	}
 }
@@ -110,7 +123,9 @@ func (l *Link) fill(i *discordgo.InteractionCreate, view shelf, page int) ([]dis
 			return nil, nil, err
 		}
 		log.Printf("page: NanoYomi %s, drawing %s, %d KB", answered.Sub(asked).Round(time.Millisecond), time.Since(answered).Round(time.Millisecond), len(drawing)/1024)
-		got.Items = nil
+		for n := range got.Items {
+			got.Items[n].Cover = nil
+		}
 		d = drawn{drawing, got}
 		l.cache.put(view.session, d)
 	}
@@ -124,11 +139,14 @@ func card(name string, view shelf, got reply) []discordgo.MessageComponent {
 	if got.Category != "" {
 		heading += " · " + got.Category
 	}
-	return boxed(
+	parts := []discordgo.MessageComponent{
 		discordgo.TextDisplay{Content: fmt.Sprintf("### %s\n-# %d series · page %d of %d", heading, got.Total, got.Page+1, got.Pages)},
 		picture("catalogue.jpg"),
-		buttons(view, got.Page, got.Pages),
-	)
+	}
+	if row, ok := chooser(view, got); ok {
+		parts = append(parts, row)
+	}
+	return boxed(append(parts, buttons(view, got.Page, got.Pages))...)
 }
 
 func buttons(view shelf, page, pages int) discordgo.ActionsRow {
