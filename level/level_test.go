@@ -33,19 +33,19 @@ func TestAward(t *testing.T) {
 	for _, step := range []struct {
 		after     time.Duration
 		gain, got int
-	}{{0, 60, 0}, {30 * time.Second, 60, 0}, {time.Minute, 39, 0}, {2 * time.Minute, 1, 1}, {3 * time.Minute, 20, 0}} {
+	}{{0, 60, 0}, {30 * time.Second, 60, 0}, {time.Minute, 439, 0}, {2 * time.Minute, 1, 1}, {3 * time.Minute, 20, 0}} {
 		got, err := l.award("g", "u", step.gain, start.Add(step.after))
 		if err != nil || got != step.got {
 			t.Fatalf("after %s: level %d, %v", step.after, got, err)
 		}
 	}
-	l.award("g", "better", 500, start)
-	l.award("elsewhere", "best", 900, start)
+	l.award("g", "better", 900, start)
+	l.award("elsewhere", "best", 1900, start)
 	got, err := l.stats("g", "u")
-	if want := (stats{level: 1, rank: 2, xp: 20, needed: 155, total: 120, messages: 5}); err != nil || got != want {
+	if want := (stats{level: 1, rank: 2, xp: 20, needed: 555, total: 520, messages: 5}); err != nil || got != want {
 		t.Fatalf("stats %+v, %v", got, err)
 	}
-	if got, err := l.stats("g", "silent"); err != nil || got != (stats{needed: 100}) {
+	if got, err := l.stats("g", "silent"); err != nil || got != (stats{needed: 500}) {
 		t.Fatalf("stats of a silent member %+v, %v", got, err)
 	}
 }
@@ -55,10 +55,10 @@ func TestLeaderboard(t *testing.T) {
 	if got, err := l.leaderboard("g"); err != nil || got != "Nobody has earned XP yet." {
 		t.Fatalf("empty: %q, %v", got, err)
 	}
-	for user, gain := range map[string]int{"1": 100, "2": 300, "3": 100} {
+	for user, gain := range map[string]int{"1": 500, "2": 1300, "3": 500} {
 		l.award("g", user, gain, time.Unix(1000, 0))
 	}
-	want := "### Leaderboard\n**#1** <@2> · level 2 · 300 XP\n**#2** <@1> · level 1 · 100 XP\n**#2** <@3> · level 1 · 100 XP\n"
+	want := "### Leaderboard\n**#1** <@2> · level 2 · 1,300 XP\n**#2** <@1> · level 1 · 500 XP\n**#2** <@3> · level 1 · 500 XP\n"
 	if got, err := l.leaderboard("g"); err != nil || got != want {
 		t.Fatalf("%q, %v", got, err)
 	}

@@ -36,7 +36,7 @@ func TestHandlers(t *testing.T) {
 	}
 	l := open(t)
 
-	l.award("1", "7", 90, time.Now().Add(-time.Hour))
+	l.award("1", "7", 490, time.Now().Add(-time.Hour))
 	var message discordgo.MessageCreate
 	if err := json.Unmarshal([]byte(`{"type":0,"guild_id":"1","channel_id":"2","author":{"id":"7","username":"sora"},"member":{"nick":"Sora"}}`), &message); err != nil {
 		t.Fatal(err)

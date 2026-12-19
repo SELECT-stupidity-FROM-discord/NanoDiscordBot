@@ -14,7 +14,10 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-const cooldown = time.Minute
+const (
+	cooldown = time.Minute
+	base     = 500
+)
 
 type Levels struct{ db *sql.DB }
 
@@ -81,7 +84,7 @@ func (l *Levels) stats(guildID, userID string) (s stats, err error) {
 
 // progress splits total XP into the level, the XP into it, and the XP that level takes.
 func progress(total int) (level, xp, needed int) {
-	for needed = 100; total >= needed; needed = 5*level*level + 50*level + 100 {
+	for needed = base; total >= needed; needed = 5*level*level + 50*level + base {
 		total -= needed
 		level++
 	}
