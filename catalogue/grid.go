@@ -3,8 +3,10 @@ package catalogue
 import (
 	"bytes"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bwmarrin/discordgo"
 )
@@ -80,7 +82,9 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate, marked
 
 func (l *Link) show(s *discordgo.Session, i *discordgo.InteractionCreate, view shelf, page int) {
 	body, files, err := l.fill(i, view, page)
+	ready := time.Now()
 	finish(s, i, body, files, err)
+	log.Printf("page: sent to Discord in %s", time.Since(ready).Round(time.Millisecond))
 }
 
 func (l *Link) has(session string, page int) bool {
@@ -91,6 +95,7 @@ func (l *Link) has(session string, page int) bool {
 func (l *Link) fill(i *discordgo.InteractionCreate, view shelf, page int) ([]discordgo.MessageComponent, []*discordgo.File, error) {
 	d, ok := l.cache.get(view.session, page)
 	if !ok {
+		asked := time.Now()
 		got, err := l.Hub.ask(view.owner, request{List: view.list, NSFW: view.nsfw, Page: page, PerPage: perPage, Category: view.category}, patience)
 		if err != nil {
 			return nil, nil, err
@@ -99,10 +104,12 @@ func (l *Link) fill(i *discordgo.InteractionCreate, view shelf, page int) ([]dis
 			return says(lists[view.list].empty), nil, nil
 		}
 		got.Items = got.Items[:min(len(got.Items), perPage)]
+		answered := time.Now()
 		drawing, err := render(got.Items)
 		if err != nil {
 			return nil, nil, err
 		}
+		log.Printf("page: NanoYomi %s, drawing %s, %d KB", answered.Sub(asked).Round(time.Millisecond), time.Since(answered).Round(time.Millisecond), len(drawing)/1024)
 		got.Items = nil
 		d = drawn{drawing, got}
 		l.cache.put(view.session, d)
