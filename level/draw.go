@@ -5,8 +5,10 @@ import (
 	"image/color"
 	"image/draw"
 	"math"
+	"strings"
 
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 )
@@ -62,4 +64,23 @@ func fit(f *opentype.Font, size, smallest, room float64, s string) (string, floa
 
 func fill(dst draw.Image, ink image.Image, r image.Rectangle, radius float64) {
 	draw.DrawMask(dst, r, ink, image.Point{}, canvas.Round{W: r.Dx(), H: r.Dy(), R: radius}, image.Point{}, draw.Over)
+}
+
+// circle draws the photo round, or the first letter of the name without one.
+func circle(dst draw.Image, photo image.Image, at image.Point, d int, back image.Image, letter float64, name string) {
+	spot := image.Rect(0, 0, d, d).Add(at).Sub(image.Pt(d/2, d/2))
+	fill(dst, back, spot, float64(d)/2)
+	if photo == nil {
+		write(dst, bold, letter, ink, float64(at.X), float64(at.Y), center, strings.ToUpper(string([]rune(name)[:1])))
+		return
+	}
+	scaled := image.NewRGBA(image.Rect(0, 0, d, d))
+	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), photo, square(photo), xdraw.Src, nil)
+	draw.DrawMask(dst, spot, scaled, image.Point{}, canvas.Round{W: d, H: d, R: float64(d) / 2}, image.Point{}, draw.Over)
+}
+
+func square(img image.Image) image.Rectangle {
+	b := img.Bounds()
+	d := min(b.Dx(), b.Dy())
+	return image.Rect(0, 0, d, d).Add(b.Min).Add(image.Pt((b.Dx()-d)/2, (b.Dy()-d)/2))
 }

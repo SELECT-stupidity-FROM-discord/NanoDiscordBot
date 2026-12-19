@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/draw"
 	"math"
+	"strings"
 
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
@@ -17,7 +18,7 @@ func portrait(card *image.RGBA, avatar image.Image, name, username string) {
 		xdraw.CatmullRom.Scale(mount, photo, avatar, square(avatar), xdraw.Src, nil)
 	} else {
 		draw.Draw(mount, photo, rgb(0xd9dff0), image.Point{}, draw.Src)
-		write(mount, bold, 186, blue, 176, 176, center, initial(name))
+		write(mount, bold, 186, blue, 176, 176, center, strings.ToUpper(string([]rune(name)[:1])))
 	}
 	handle, size := fit(script, 32, 22, 304, "@"+username)
 	write(mount, script, size, blue, 21, 361, left, handle)
