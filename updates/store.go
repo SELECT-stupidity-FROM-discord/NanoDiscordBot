@@ -27,6 +27,10 @@ func (c *Channels) Table(name string) (*Channels, error) {
 	return &Channels{c.db, name}, err
 }
 
+func (c *Channels) DB() *sql.DB {
+	return c.db
+}
+
 func (c *Channels) Close() error {
 	return c.db.Close()
 }
