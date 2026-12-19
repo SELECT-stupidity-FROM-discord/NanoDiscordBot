@@ -35,7 +35,7 @@ var (
 )
 
 const (
-	columns, perPage = 4, 8
+	columns, perPage = 5, 10
 	coverW, coverH   = 240, 360
 	edge, gap        = 32, 28
 	captionH         = 100

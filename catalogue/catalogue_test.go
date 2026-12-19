@@ -98,7 +98,7 @@ func TestIDs(t *testing.T) {
 func TestRender(t *testing.T) {
 	half := 0.5
 	items := []item{{Title: strings.Repeat("A very long title ", 9), Source: "Comix", Unread: 59, Read: &half}, {Title: "Done", CaughtUp: true, Cover: []byte("junk")}}
-	for n, want := range map[int]image.Point{2: {1108, 524}, 0: {1108, 524}} {
+	for n, want := range map[int]image.Point{2: {1376, 524}, 0: {1376, 524}} {
 		data, err := render(items[:n])
 		if err != nil {
 			t.Fatal(err)
