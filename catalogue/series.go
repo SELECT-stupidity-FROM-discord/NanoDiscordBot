@@ -89,14 +89,14 @@ func detail(header string, got series, personal bool, extra ...discordgo.Message
 	}
 	parts := []discordgo.MessageComponent{
 		discordgo.TextDisplay{Content: fmt.Sprintf("-# %s\n## %s\n-# %s", header, clip(got.Title, 200), clip(strings.Join(facts, " · "), 200))},
-		discordgo.TextDisplay{Content: story},
-		discordgo.TextDisplay{Content: progress},
 	}
 	var files []*discordgo.File
+	// A gallery, since Discord crops a section's thumbnail to a square.
 	if len(got.Cover) > 0 {
 		files = []*discordgo.File{{Name: "cover.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(got.Cover)}}
-		parts = []discordgo.MessageComponent{discordgo.Section{Components: parts, Accessory: discordgo.Thumbnail{Media: discordgo.UnfurledMediaItem{URL: "attachment://cover.jpg"}}}}
+		parts = append(parts, picture("cover.jpg"))
 	}
+	parts = append(parts, discordgo.TextDisplay{Content: story}, discordgo.TextDisplay{Content: progress})
 	return boxed(append(parts, extra...)...), files
 }
 
