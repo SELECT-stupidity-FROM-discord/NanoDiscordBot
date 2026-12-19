@@ -70,7 +70,7 @@ func detail(header string, got series, personal bool, extra ...discordgo.Message
 			facts = append(facts, fact)
 		}
 	}
-	story := clip(got.Description, 700)
+	story := shorten(got.Description, 2900)
 	if story == "" {
 		story = "No description."
 	}
@@ -98,6 +98,21 @@ func detail(header string, got series, personal bool, extra ...discordgo.Message
 	}
 	parts = append(parts, discordgo.TextDisplay{Content: story}, discordgo.TextDisplay{Content: progress})
 	return boxed(append(parts, extra...)...), files
+}
+
+// Cuts at a line, or else a word, so a link isn't left in half.
+func shorten(s string, limit int) string {
+	r := []rune(s)
+	if len(r) <= limit {
+		return s
+	}
+	head := string(r[:limit])
+	for _, gap := range []string{"\n", " "} {
+		if at := strings.LastIndex(head, gap); at > len(head)/2 {
+			return strings.TrimSpace(head[:at]) + "\n…"
+		}
+	}
+	return head + "…"
 }
 
 type roll struct {

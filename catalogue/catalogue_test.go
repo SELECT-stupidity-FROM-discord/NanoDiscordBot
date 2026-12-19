@@ -221,3 +221,14 @@ func TestOutsideAServer(t *testing.T) {
 		t.Fatal("wrong NSFW tag")
 	}
 }
+
+func TestShorten(t *testing.T) {
+	link := "- [AniList](https://anilist.co/manga/1)\n"
+	got := shorten(strings.Repeat(link, 100), 410)
+	if len([]rune(got)) > 412 || !strings.HasSuffix(got, ")\n…") {
+		t.Fatalf("cut inside a link: %q", got[len(got)-60:])
+	}
+	if shorten("short", 10) != "short" || shorten("one two three", 9) != "one two\n…" {
+		t.Fatal("wrong cut")
+	}
+}
