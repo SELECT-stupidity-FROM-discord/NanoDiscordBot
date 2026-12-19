@@ -98,14 +98,25 @@ func TestIDs(t *testing.T) {
 func TestRender(t *testing.T) {
 	half := 0.5
 	items := []item{{Title: strings.Repeat("A very long title ", 9), Source: "Comix", Unread: 59, Read: &half}, {Title: "Done", CaughtUp: true, Cover: []byte("junk")}}
-	for n, want := range map[int]image.Point{2: {1376, 524}, 0: {1376, 524}} {
-		data, err := render(items[:n])
+	for _, shown := range [][]item{items, items[1:]} {
+		data, err := render(shown)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got, _, err := image.Decode(bytes.NewReader(data))
-		if err != nil || got.Bounds().Size() != want {
-			t.Fatal(n, got.Bounds().Size(), err)
+		if err != nil || got.Bounds().Dx() != 1376 {
+			t.Fatal(err)
+		}
+		lowest := 0
+		for y := range got.Bounds().Dy() {
+			for x := range got.Bounds().Dx() {
+				if r, _, _, _ := got.At(x, y).RGBA(); r>>8 > 60 {
+					lowest = y
+				}
+			}
+		}
+		if below := got.Bounds().Dy() - 1 - lowest; below < edge-5 || below > edge+1 {
+			t.Errorf("%d px below the last line, want %d", below, edge)
 		}
 	}
 }

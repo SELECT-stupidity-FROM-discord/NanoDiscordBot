@@ -38,7 +38,6 @@ const (
 	columns, perPage = 5, 10
 	coverW, coverH   = 240, 360
 	edge, gap        = 32, 28
-	captionH         = 100
 )
 
 func parse(file []byte) *opentype.Font {
@@ -54,15 +53,26 @@ func ink(rgb uint32, alpha uint8) *image.Uniform {
 }
 
 func render(items []item) ([]byte, error) {
-	rows := max(1, (len(items)+columns-1)/columns)
-	img := image.NewRGBA(image.Rect(0, 0, 2*edge+columns*coverW+(columns-1)*gap, 2*edge+rows*(coverH+captionH)+(rows-1)*gap))
-	draw.Draw(img, img.Bounds(), ground, image.Point{}, draw.Src)
 	title, sub, label := canvas.Face(semiBold, 21), canvas.Face(regular, 17), canvas.Face(mono, 14)
+	names := make([][]string, len(items))
+	var tops []int
+	bottom := edge
+	for first := 0; first < len(items); first += columns {
+		lines := 1
+		for i := first; i < min(first+columns, len(items)); i++ {
+			names[i] = clamp(title, items[i].Title, coverW, 2)
+			lines = max(lines, len(names[i]))
+		}
+		tops = append(tops, bottom)
+		bottom += coverH + 30 + 27*lines + gap
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 2*edge+columns*coverW+(columns-1)*gap, bottom-gap+edge))
+	draw.Draw(img, img.Bounds(), ground, image.Point{}, draw.Src)
 	for i, it := range items {
-		at := image.Pt(edge+i%columns*(coverW+gap), edge+i/columns*(coverH+captionH+gap))
+		at := image.Pt(edge+i%columns*(coverW+gap), tops[i/columns])
 		drawCover(img, image.Rectangle{at, at.Add(image.Pt(coverW, coverH))}, it, title, label)
 		y := at.Y + coverH + 30
-		for _, line := range clamp(title, it.Title, coverW, 2) {
+		for _, line := range names[i] {
 			canvas.Write(img, text, title, at.X, y, 0, line)
 			y += 27
 		}
