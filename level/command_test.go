@@ -30,6 +30,10 @@ func TestHandlers(t *testing.T) {
 			return http.StatusOK, `{"user":{"id":"7","username":"sora"}}`
 		}
 		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(r.URL.Path, "/channels/6/") {
+			sent = append(sent, r.Method+" "+r.URL.Path)
+			return http.StatusForbidden, "{}"
+		}
 		sent = append(sent, r.Method+" "+r.URL.Path+" "+string(body))
 		return http.StatusOK, "{}"
 	})
@@ -50,11 +54,36 @@ func TestHandlers(t *testing.T) {
 		t.Fatalf("sent %d, %.200v", len(sent), sent)
 	}
 
+	// A chosen channel takes the card; a broken one hands it back.
+	for user, want := range map[string][]string{"30": {"/channels/5/"}, "31": {"/channels/6/", "/channels/2/"}} {
+		sent = nil
+		l.Set("1", strings.Split(want[0], "/")[2])
+		l.award("1", user, 490, time.Now().Add(-time.Hour))
+		message.Author = &discordgo.User{ID: user}
+		l.OnMessage(s, &message)
+		if len(sent) != len(want) {
+			t.Fatalf("sent %d, %.200v", len(sent), sent)
+		}
+		for n, path := range want {
+			if !strings.Contains(sent[n], path) {
+				t.Fatalf("post %d went elsewhere: %.100s", n, sent[n])
+			}
+		}
+	}
+
+	s.State.User = &discordgo.User{ID: "4"}
+	guild := &discordgo.Guild{ID: "1", OwnerID: "4", Channels: []*discordgo.Channel{{ID: "2", GuildID: "1"}}, Members: []*discordgo.Member{{GuildID: "1", User: s.State.User}}}
+	if err := s.State.GuildAdd(guild); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, test := range []struct{ data, want string }{
 		{`{"name":"rank"}`, "rank.png"},
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"8"}],"resolved":{"users":{"8":{"id":"8","username":"gone"}}}}`, "rank.png"},
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"9"}],"resolved":{"users":{"9":{"id":"9","bot":true}},"members":{"9":{}}}}`, "Bots don't earn XP."},
 		{`{"name":"leaderboard"}`, "leaderboard.png"},
+		{`{"name":"level-channel","options":[{"name":"channel","type":7,"value":"2"}]}`, `posted in \u003c#2\u003e`},
+		{`{"name":"level-channel","options":[{"name":"off","type":5,"value":true}]}`, "wherever they happen"},
 	} {
 		sent = nil
 		var i discordgo.InteractionCreate

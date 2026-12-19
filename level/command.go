@@ -9,6 +9,8 @@ import (
 
 var guildOnly = &[]discordgo.InteractionContextType{discordgo.InteractionContextGuild}
 
+var manageServer int64 = discordgo.PermissionManageServer
+
 var Commands = []*discordgo.ApplicationCommand{{
 	Name:        "rank",
 	Description: "Show a level and rank card",
@@ -22,6 +24,21 @@ var Commands = []*discordgo.ApplicationCommand{{
 	Name:        "leaderboard",
 	Description: "See who has the most XP",
 	Contexts:    guildOnly,
+}, {
+	Name:                     "level-channel",
+	Description:              "Choose where level-ups are posted",
+	DefaultMemberPermissions: &manageServer,
+	Contexts:                 guildOnly,
+	Options: []*discordgo.ApplicationCommandOption{{
+		Type:         discordgo.ApplicationCommandOptionChannel,
+		Name:         "channel",
+		Description:  "Defaults to this channel",
+		ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews},
+	}, {
+		Type:        discordgo.ApplicationCommandOptionBoolean,
+		Name:        "off",
+		Description: "Post level-ups wherever they happen again",
+	}},
 }}
 
 func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -29,17 +46,23 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 		return
 	}
 	name := i.ApplicationCommandData().Name
-	if name != "rank" && name != "leaderboard" {
+	if name != "rank" && name != "leaderboard" && name != "level-channel" {
 		return
 	}
-	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource})
+	response := &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
+	if name == "level-channel" {
+		response.Data = &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral}
+	}
+	err := s.InteractionRespond(i.Interaction, response)
 	if err != nil {
 		log.Print(err)
 		return
 	}
 	var file *discordgo.File
 	var reply string
-	if name == "leaderboard" {
+	if name == "level-channel" {
+		reply, err = l.choose(s, i)
+	} else if name == "leaderboard" {
 		file, err = l.leaderboard(s, i.GuildID, i.Member.User.ID)
 		reply = "Nobody has earned XP yet."
 	} else if member := target(i); member.User.Bot {

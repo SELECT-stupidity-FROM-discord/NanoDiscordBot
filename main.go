@@ -40,6 +40,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	levelUps, err := channels.Table("levelup")
+	if err != nil {
+		log.Fatal(err)
+	}
+	levels.Get, levels.Set = levelUps.Get, levelUps.Set
 	s.AddHandler(levels.OnMessage)
 	s.AddHandler(levels.OnInteraction)
 

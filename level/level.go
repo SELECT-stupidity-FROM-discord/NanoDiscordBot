@@ -19,11 +19,15 @@ const (
 	base     = 500
 )
 
-type Levels struct{ db *sql.DB }
+type Levels struct {
+	db  *sql.DB
+	Get func(guildID string) string
+	Set func(guildID, channelID string) error
+}
 
 func New(db *sql.DB) (*Levels, error) {
 	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS levels (guild_id TEXT, user_id TEXT, xp INTEGER NOT NULL, messages INTEGER NOT NULL, counted INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id))`)
-	return &Levels{db}, err
+	return &Levels{db: db}, err
 }
 
 func (l *Levels) OnMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
@@ -43,11 +47,23 @@ func (l *Levels) OnMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if err != nil {
 		log.Print(err)
 	}
-	file, err := attach("level-up.png", notice(avatar, named(member.DisplayName(), m.Author.Username), reached))
-	if err == nil {
-		_, err = s.ChannelMessageSendComplex(m.ChannelID, &discordgo.MessageSend{Files: []*discordgo.File{file}})
+	l.announce(s, m.GuildID, m.ChannelID, notice(avatar, named(member.DisplayName(), m.Author.Username), reached))
+}
+
+// announce posts in the chosen channel, or where the level was reached if there is none or it fails.
+func (l *Levels) announce(s *discordgo.Session, guildID, from string, card image.Image) {
+	channels := []string{from}
+	if chosen := l.Get(guildID); chosen != "" && chosen != from {
+		channels = []string{chosen, from}
 	}
-	if err != nil {
+	for _, channelID := range channels {
+		file, err := attach("level-up.png", card)
+		if err == nil {
+			_, err = s.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{Files: []*discordgo.File{file}})
+		}
+		if err == nil {
+			return
+		}
 		log.Print(err)
 	}
 }

@@ -25,6 +25,12 @@ func open(t *testing.T) *Levels {
 	if err != nil {
 		t.Fatal(err)
 	}
+	chosen := map[string]string{}
+	l.Get = func(guildID string) string { return chosen[guildID] }
+	l.Set = func(guildID, channelID string) error {
+		chosen[guildID] = channelID
+		return nil
+	}
 	return l
 }
 
