@@ -38,6 +38,9 @@ var Commands = []*discordgo.ApplicationCommand{
 	everywhere("reading", "What you're partway through", nsfwOption),
 	everywhere("updates", "Series with new chapters", nsfwOption),
 	everywhere("history", "What you read last, only for you unless you share it", shareOption, nsfwOption),
+	everywhere("series", "One series from your library", titleOption),
+	everywhere("recommend", "Recommend a series from your library", titleOption),
+	everywhere("random", "A series with chapters left to read", categoryOption, nsfwOption),
 }
 
 func everywhere(name, description string, options ...*discordgo.ApplicationCommandOption) *discordgo.ApplicationCommand {
@@ -60,16 +63,24 @@ func (l *Link) handle(s *discordgo.Session, i *discordgo.InteractionCreate, mark
 		switch i.ApplicationCommandData().Name {
 		case "catalogue", "reading", "updates", "history":
 			l.open(s, i, marked)
+		case "series", "recommend":
+			l.about(s, i, marked)
+		case "random":
+			l.random(s, i, marked)
 		}
 	case discordgo.InteractionApplicationCommandAutocomplete:
 		switch i.ApplicationCommandData().Name {
 		case "catalogue", "random":
 			l.suggestCategories(s, i)
+		case "series", "recommend":
+			l.suggestTitles(s, i)
 		}
 	case discordgo.InteractionMessageComponent:
 		switch kind, _, _ := strings.Cut(i.MessageComponentData().CustomID, ":"); kind {
 		case "cat":
 			l.turn(s, i, marked)
+		case "rnd":
+			l.reroll(s, i, marked)
 		}
 	}
 }
