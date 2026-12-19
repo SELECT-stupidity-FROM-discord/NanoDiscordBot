@@ -13,6 +13,7 @@ import (
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/catalogue"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/github"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/help"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/level"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/updates"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/welcome"
@@ -35,6 +36,12 @@ func main() {
 	}
 	defer channels.Close()
 	s.AddHandler(channels.OnInteraction)
+	levels, err := level.New(channels.DB())
+	if err != nil {
+		log.Fatal(err)
+	}
+	s.AddHandler(levels.OnMessage)
+	s.AddHandler(levels.OnInteraction)
 
 	app, err := s.Application("@me")
 	if err != nil {
@@ -68,6 +75,7 @@ func main() {
 	}
 	defer s.Close()
 	commands := append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, help.Command)
+	commands = append(commands, level.Commands...)
 	commands = append(commands, catalogue.Commands...)
 	// Unmarked commands would follow the app into user installs, where only the library ones work.
 	for _, command := range commands {
