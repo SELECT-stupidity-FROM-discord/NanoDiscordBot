@@ -55,7 +55,7 @@ func (v view) overview() []discordgo.MessageComponent {
 		discordgo.Separator{},
 		text(fmt.Sprintf("### Welcome\n%s greets new members with a banner in a channel you pick.\n%s shows you yours.", v.command("welcome-channel"), v.command("welcome-test"))),
 		discordgo.Separator{},
-		text(fmt.Sprintf("### Library\n%s browses your NanoYomi library here.", v.command("catalogue"))),
+		text(fmt.Sprintf("### Library\n%s browses your NanoYomi library here.\n%s %s %s show where you are.\n%s %s %s pick out a series.\n%s %s %s do the rest.", v.command("catalogue"), v.command("reading"), v.command("updates"), v.command("history"), v.command("series"), v.command("random"), v.command("recommend"), v.command("stats"), v.command("compare"), v.command("pings"))),
 		discordgo.Separator{},
 		v.link("### GitHub updates\nPushes, pull requests, reviews, issues and releases from NanoYomi, a desktop manga reader, posted to a channel you pick.", "NanoYomi", tracked),
 		discordgo.Separator{},
