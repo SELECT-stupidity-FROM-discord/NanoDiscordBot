@@ -42,6 +42,7 @@ var Commands = []*discordgo.ApplicationCommand{
 	everywhere("recommend", "Recommend a series from your library", titleOption),
 	everywhere("random", "A series with chapters left to read", categoryOption, nsfwOption),
 	everywhere("stats", "Your library in numbers", nsfwOption),
+	everywhere("compare", "See which series you and someone else both have", userOption),
 }
 
 func everywhere(name, description string, options ...*discordgo.ApplicationCommandOption) *discordgo.ApplicationCommand {
@@ -70,6 +71,8 @@ func (l *Link) handle(s *discordgo.Session, i *discordgo.InteractionCreate, mark
 			l.random(s, i, marked)
 		case "stats":
 			l.stats(s, i, marked)
+		case "compare":
+			l.offer(s, i)
 		}
 	case discordgo.InteractionApplicationCommandAutocomplete:
 		switch i.ApplicationCommandData().Name {
@@ -84,6 +87,8 @@ func (l *Link) handle(s *discordgo.Session, i *discordgo.InteractionCreate, mark
 			l.turn(s, i, marked)
 		case "rnd":
 			l.reroll(s, i, marked)
+		case "cmp":
+			l.answer(s, i)
 		}
 	}
 }
