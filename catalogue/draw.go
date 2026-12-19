@@ -82,6 +82,9 @@ func render(items []item) ([]byte, error) {
 		} else if it.Unread > 0 {
 			note = fmt.Sprintf("%d new · %s", it.Unread, it.Source)
 		}
+		if it.Note != "" {
+			note = it.Note
+		}
 		canvas.Write(img, muted, sub, at.X, y, 0, clamp(sub, note, coverW, 1)[0])
 	}
 	var out bytes.Buffer

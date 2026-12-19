@@ -1,0 +1,75 @@
+package catalogue
+
+import (
+	"strings"
+
+	"github.com/bwmarrin/discordgo"
+)
+
+var (
+	categoryOption = &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionString, Name: "category",
+		Description: "Only one of your categories", Autocomplete: true, MaxLength: 100,
+	}
+	titleOption = &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionString, Name: "title",
+		Description: "A series in your library", Required: true, Autocomplete: true, MaxLength: 100,
+	}
+	nsfwOption = &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionBoolean, Name: "nsfw",
+		Description: "Include NSFW series. Only you see them outside NSFW channels",
+	}
+	shareOption = &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionBoolean, Name: "share",
+		Description: "Let everyone here see it",
+	}
+	userOption = &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionUser, Name: "user",
+		Description: "Who to compare with. They have to agree", Required: true,
+	}
+	enabledOption = &discordgo.ApplicationCommandOption{
+		Type: discordgo.ApplicationCommandOptionBoolean, Name: "enabled",
+		Description: "Turn the pings on or off", Required: true,
+	}
+)
+
+var Commands = []*discordgo.ApplicationCommand{
+	everywhere("catalogue", "Browse your NanoYomi library", categoryOption, nsfwOption),
+	everywhere("reading", "What you're partway through", nsfwOption),
+	everywhere("updates", "Series with new chapters", nsfwOption),
+	everywhere("history", "What you read last, only for you unless you share it", shareOption, nsfwOption),
+}
+
+func everywhere(name, description string, options ...*discordgo.ApplicationCommandOption) *discordgo.ApplicationCommand {
+	return &discordgo.ApplicationCommand{
+		Name:        name,
+		Description: description,
+		Options:     options,
+		IntegrationTypes: &[]discordgo.ApplicationIntegrationType{
+			discordgo.ApplicationIntegrationGuildInstall, discordgo.ApplicationIntegrationUserInstall,
+		},
+		Contexts: &[]discordgo.InteractionContextType{
+			discordgo.InteractionContextGuild, discordgo.InteractionContextBotDM, discordgo.InteractionContextPrivateChannel,
+		},
+	}
+}
+
+func (l *Link) handle(s *discordgo.Session, i *discordgo.InteractionCreate, marked bool) {
+	switch i.Type {
+	case discordgo.InteractionApplicationCommand:
+		switch i.ApplicationCommandData().Name {
+		case "catalogue", "reading", "updates", "history":
+			l.open(s, i, marked)
+		}
+	case discordgo.InteractionApplicationCommandAutocomplete:
+		switch i.ApplicationCommandData().Name {
+		case "catalogue", "random":
+			l.suggestCategories(s, i)
+		}
+	case discordgo.InteractionMessageComponent:
+		switch kind, _, _ := strings.Cut(i.MessageComponentData().CustomID, ":"); kind {
+		case "cat":
+			l.turn(s, i, marked)
+		}
+	}
+}

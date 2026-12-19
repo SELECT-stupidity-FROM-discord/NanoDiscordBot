@@ -67,8 +67,9 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	commands := append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, catalogue.Command, help.Command)
-	// Unmarked commands would follow the app into user installs, where only the catalogue works.
+	commands := append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, help.Command)
+	commands = append(commands, catalogue.Commands...)
+	// Unmarked commands would follow the app into user installs, where only the library ones work.
 	for _, command := range commands {
 		if command.IntegrationTypes == nil {
 			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}

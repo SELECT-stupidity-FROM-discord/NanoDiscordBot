@@ -3,7 +3,6 @@ package catalogue
 import (
 	"log"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/bwmarrin/discordgo"
@@ -25,53 +24,31 @@ func (l *Link) categories(userID string) ([]category, error) {
 	return got.Categories, err
 }
 
-func (l *Link) suggest(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	var typed string
-	for _, o := range i.ApplicationCommandData().Options {
-		if o.Focused {
-			typed = o.StringValue()
-		}
-	}
+func (c category) choice() (id, name string, nsfw bool) {
+	return strconv.FormatInt(c.ID, 10), c.Name, c.NSFW
+}
+
+func (l *Link) suggestCategories(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	user, _ := caller(i)
 	list, err := l.categories(user)
-	err = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-		Type: discordgo.InteractionApplicationCommandAutocompleteResult,
-		Data: &discordgo.InteractionResponseData{Choices: choices(list, typed, err)},
-	})
+	suggest(s, i, choices(list, typed(i), err, "No matching category"))
+}
+
+// Applies the category option. An NSFW category always counts as asking for NSFW.
+func (l *Link) narrow(s *discordgo.Session, i *discordgo.InteractionCreate, userID string) (category, bool) {
+	pick := word(i, "category")
+	if pick == "" {
+		return category{ID: everything}, true
+	}
+	list, err := l.categories(userID)
 	if err != nil {
 		log.Print(err)
+		whisper(s, i, "❌ Couldn't read your categories. Try again, and restart NanoYomi if it keeps happening.")
+		return category{}, false
 	}
-}
-
-func choices(list []category, typed string, err error) []*discordgo.ApplicationCommandOptionChoice {
-	var out []*discordgo.ApplicationCommandOptionChoice
-	for _, c := range list {
-		if len(out) == 25 || !strings.Contains(strings.ToLower(c.Name), strings.ToLower(typed)) {
-			continue
-		}
-		name := []rune(c.Name)
-		label := string(name[:min(len(name), 90)])
-		if c.NSFW {
-			label += " (NSFW)"
-		}
-		out = append(out, &discordgo.ApplicationCommandOptionChoice{Name: label, Value: "#" + strconv.FormatInt(c.ID, 10)})
+	found, ok := match(list, pick)
+	if !ok {
+		whisper(s, i, "You don't have that category. Pick one from the suggestions.")
 	}
-	if len(out) > 0 {
-		return out
-	}
-	note := "No matching category"
-	if err != nil {
-		note = "NanoYomi isn't connected"
-	}
-	return []*discordgo.ApplicationCommandOptionChoice{{Name: note, Value: "#none"}}
-}
-
-// A picked suggestion arrives as "#id", anything typed by hand as a name.
-func match(list []category, pick string) (category, bool) {
-	for _, c := range list {
-		if pick == "#"+strconv.FormatInt(c.ID, 10) || strings.EqualFold(pick, c.Name) {
-			return c, true
-		}
-	}
-	return category{}, false
+	return found, ok
 }
