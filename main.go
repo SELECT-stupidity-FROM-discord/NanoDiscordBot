@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/catalogue"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/github"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/help"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
@@ -56,12 +57,17 @@ func main() {
 	welcomer := &welcome.Welcomer{Banner: banner, Get: greetings.Get, Set: greetings.Set, Members: members}
 	s.AddHandler(welcomer.OnInteraction)
 	s.AddHandler(welcomer.OnJoin)
+	link, err := catalogue.New(channels.DB(), app.ID, cfg.clientSecret, cfg.publicURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	s.AddHandler(link.OnInteraction)
 
 	if err := s.Open(); err != nil {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, help.Command))
+	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, catalogue.Command, help.Command))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -79,6 +85,7 @@ func main() {
 	mux.Handle("POST /github", github.Handler(cfg.webhookSecret, func(m *discordgo.MessageEmbed) error {
 		return channels.Send(s, m)
 	}))
+	link.Routes(mux)
 	server := &http.Server{Addr: cfg.addr, Handler: mux, ReadTimeout: 15 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
