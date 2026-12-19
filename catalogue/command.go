@@ -81,42 +81,76 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate) {
 
 const offline = "Your NanoYomi isn't connected. Open it, then go to Settings → Accounts & sync → Discord."
 
+type edit struct {
+	discordgo.WebhookEdit
+	Flags discordgo.MessageFlags `json:"flags"`
+}
+
 func (l *Link) show(s *discordgo.Session, i *discordgo.InteractionCreate, nsfw bool, page int) {
-	edit := &discordgo.WebhookEdit{AllowedMentions: &discordgo.MessageAllowedMentions{}}
-	content, err := l.fill(i, nsfw, page, edit)
+	body, files, err := l.fill(i, nsfw, page)
 	if err != nil {
 		log.Print(err)
-		content = "❌ Couldn't load the library."
+		message := "❌ Couldn't load the library."
 		if errors.Is(err, errOffline) || errors.Is(err, errSlow) {
-			content = "❌ " + err.Error() + "."
+			message = "❌ " + err.Error() + "."
 		}
+		if i.Type == discordgo.InteractionMessageComponent {
+			_, err = s.FollowupMessageCreate(i.Interaction, false, &discordgo.WebhookParams{Content: message, Flags: discordgo.MessageFlagsEphemeral})
+			if err != nil {
+				log.Print(err)
+			}
+			return
+		}
+		body = []discordgo.MessageComponent{discordgo.TextDisplay{Content: message}}
 	}
-	edit.Content = &content
-	if _, err := s.InteractionResponseEdit(i.Interaction, edit); err != nil {
+	if err := publish(s, i.Interaction, body, files); err != nil {
 		log.Print(err)
 	}
 }
 
-func (l *Link) fill(i *discordgo.InteractionCreate, nsfw bool, page int, edit *discordgo.WebhookEdit) (string, error) {
+// WebhookEdit can't set flags, and a deferred reply only becomes a v2 message through its edit.
+func publish(s *discordgo.Session, i *discordgo.Interaction, body []discordgo.MessageComponent, files []*discordgo.File) error {
+	contentType, data, err := discordgo.MultipartBodyWithJSON(edit{
+		WebhookEdit: discordgo.WebhookEdit{
+			Components:      &body,
+			Attachments:     &[]*discordgo.MessageAttachment{},
+			AllowedMentions: &discordgo.MessageAllowedMentions{},
+		},
+		Flags: discordgo.MessageFlagsIsComponentsV2,
+	}, files)
+	if err != nil {
+		return err
+	}
+	url := discordgo.EndpointWebhookMessage(i.AppID, i.Token, "@original")
+	_, err = s.RequestWithLockedBucket("PATCH", url, contentType, data, s.Ratelimiter.LockBucket(discordgo.EndpointWebhookToken("", "")), 0)
+	return err
+}
+
+func (l *Link) fill(i *discordgo.InteractionCreate, nsfw bool, page int) ([]discordgo.MessageComponent, []*discordgo.File, error) {
 	userID := i.Member.User.ID
 	got, err := l.Hub.ask(userID, request{NSFW: nsfw, Page: page, PerPage: perPage})
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
 	if got.Total == 0 {
-		edit.Components = &[]discordgo.MessageComponent{}
-		edit.Attachments = &[]*discordgo.MessageAttachment{}
-		return "Nothing to show in your library yet.", nil
+		return []discordgo.MessageComponent{discordgo.TextDisplay{Content: "Nothing to show in your library yet."}}, nil, nil
 	}
 	got.Items = got.Items[:min(len(got.Items), perPage)]
 	picture, err := render(got.Items)
 	if err != nil {
-		return "", err
+		return nil, nil, err
 	}
-	edit.Files = []*discordgo.File{{Name: "catalogue.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(picture)}}
-	edit.Attachments = &[]*discordgo.MessageAttachment{}
-	edit.Components = &[]discordgo.MessageComponent{buttons(userID, nsfw, got.Page, got.Pages)}
-	return fmt.Sprintf("**%s's library** · %d series · page %d of %d", i.Member.DisplayName(), got.Total, got.Page+1, got.Pages), nil
+	files := []*discordgo.File{{Name: "catalogue.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(picture)}}
+	return card(i.Member.DisplayName(), userID, nsfw, got), files, nil
+}
+
+func card(name, userID string, nsfw bool, got reply) []discordgo.MessageComponent {
+	accent := 0xff4a2b
+	return []discordgo.MessageComponent{discordgo.Container{AccentColor: &accent, Components: []discordgo.MessageComponent{
+		discordgo.TextDisplay{Content: fmt.Sprintf("### %s's library\n-# %d series · page %d of %d", name, got.Total, got.Page+1, got.Pages)},
+		discordgo.MediaGallery{Items: []discordgo.MediaGalleryItem{{Media: discordgo.UnfurledMediaItem{URL: "attachment://catalogue.jpg"}}}},
+		buttons(userID, nsfw, got.Page, got.Pages),
+	}}}
 }
 
 func buttons(owner string, nsfw bool, page, pages int) discordgo.ActionsRow {

@@ -3,6 +3,7 @@ package catalogue
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"image"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bwmarrin/discordgo"
 	"github.com/gorilla/websocket"
 	_ "modernc.org/sqlite"
 )
@@ -92,6 +94,18 @@ func TestIDs(t *testing.T) {
 	}
 	if _, _, _, ok := parseID("cat:42"); ok {
 		t.Fatal("accepted a short id")
+	}
+}
+
+func TestCard(t *testing.T) {
+	raw, err := json.Marshal(edit{WebhookEdit: discordgo.WebhookEdit{Components: &[]discordgo.MessageComponent{card("Sora", "42", false, reply{Total: 21, Page: 1, Pages: 3})[0]}}, Flags: discordgo.MessageFlagsIsComponentsV2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"flags":32768`, "attachment://catalogue.jpg", "21 series · page 2 of 3", "cat:42:false:0", "cat:42:false:2"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("missing %q in %s", want, raw)
+		}
 	}
 }
 
