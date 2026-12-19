@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
 	"golang.org/x/image/font"
 )
 
@@ -30,7 +31,7 @@ func TestBanner(t *testing.T) {
 			t.Errorf("%q wrapped as %q", name, lines)
 		}
 		for _, line := range lines {
-			if font.MeasureString(face(b.heavy, size), line).Ceil() > nameWidth {
+			if font.MeasureString(canvas.Face(b.heavy, size), line).Ceil() > nameWidth {
 				t.Errorf("%q is too wide", line)
 			}
 		}
