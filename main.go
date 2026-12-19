@@ -61,13 +61,20 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s.AddHandler(link.OnInteraction)
+	s.AddHandler(link.OnEvent)
 
 	if err := s.Open(); err != nil {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, catalogue.Command, help.Command))
+	commands := append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, catalogue.Command, help.Command)
+	// Unmarked commands would follow the app into user installs, where only the catalogue works.
+	for _, command := range commands {
+		if command.IntegrationTypes == nil {
+			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}
+		}
+	}
+	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", commands)
 	if err != nil {
 		log.Fatal(err)
 	}

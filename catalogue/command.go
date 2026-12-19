@@ -2,6 +2,7 @@ package catalogue
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -16,7 +17,12 @@ const prefix = "cat:"
 var Command = &discordgo.ApplicationCommand{
 	Name:        "catalogue",
 	Description: "Browse your NanoYomi library",
-	Contexts:    &[]discordgo.InteractionContextType{discordgo.InteractionContextGuild},
+	IntegrationTypes: &[]discordgo.ApplicationIntegrationType{
+		discordgo.ApplicationIntegrationGuildInstall, discordgo.ApplicationIntegrationUserInstall,
+	},
+	Contexts: &[]discordgo.InteractionContextType{
+		discordgo.InteractionContextGuild, discordgo.InteractionContextBotDM, discordgo.InteractionContextPrivateChannel,
+	},
 	Options: []*discordgo.ApplicationCommandOption{{
 		Type:         discordgo.ApplicationCommandOptionString,
 		Name:         "category",
@@ -37,19 +43,44 @@ type shelf struct {
 	session  string
 }
 
-func (l *Link) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	switch {
-	case i.Type == discordgo.InteractionApplicationCommand && i.ApplicationCommandData().Name == Command.Name:
-		l.open(s, i)
-	case i.Type == discordgo.InteractionApplicationCommandAutocomplete && i.ApplicationCommandData().Name == Command.Name:
-		l.suggest(s, i)
-	case i.Type == discordgo.InteractionMessageComponent && strings.HasPrefix(i.MessageComponentData().CustomID, prefix):
-		l.turn(s, i)
+// discordgo drops the channel sent with an interaction, the only view of its NSFW tag where the bot isn't a member.
+func (l *Link) OnEvent(s *discordgo.Session, e *discordgo.Event) {
+	if i, ok := e.Struct.(*discordgo.InteractionCreate); ok {
+		l.handle(s, i, tagged(e.RawData))
 	}
 }
 
-func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	view := shelf{owner: i.Member.User.ID, category: everything, session: i.ID}
+func tagged(raw []byte) bool {
+	var sent struct {
+		Channel struct {
+			NSFW bool `json:"nsfw"`
+		} `json:"channel"`
+	}
+	return json.Unmarshal(raw, &sent) == nil && sent.Channel.NSFW
+}
+
+// Outside a server Discord sends a user instead of a member.
+func caller(i *discordgo.InteractionCreate) (id, name string) {
+	if i.Member != nil {
+		return i.Member.User.ID, i.Member.DisplayName()
+	}
+	return i.User.ID, i.User.DisplayName()
+}
+
+func (l *Link) handle(s *discordgo.Session, i *discordgo.InteractionCreate, marked bool) {
+	switch {
+	case i.Type == discordgo.InteractionApplicationCommand && i.ApplicationCommandData().Name == Command.Name:
+		l.open(s, i, marked)
+	case i.Type == discordgo.InteractionApplicationCommandAutocomplete && i.ApplicationCommandData().Name == Command.Name:
+		l.suggest(s, i)
+	case i.Type == discordgo.InteractionMessageComponent && strings.HasPrefix(i.MessageComponentData().CustomID, prefix):
+		l.turn(s, i, marked)
+	}
+}
+
+func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate, marked bool) {
+	owner, _ := caller(i)
+	view := shelf{owner: owner, category: everything, session: i.ID}
 	var pick string
 	for _, o := range i.ApplicationCommandData().Options {
 		switch o.Name {
@@ -79,7 +110,7 @@ func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		view.category, view.nsfw = found.ID, view.nsfw || found.NSFW
 	}
 	var flags discordgo.MessageFlags
-	if view.nsfw && !adult(s, i.ChannelID) {
+	if view.nsfw && !marked && !adult(s, i.ChannelID) {
 		flags = discordgo.MessageFlagsEphemeral
 	}
 	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
@@ -93,20 +124,21 @@ func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	l.show(s, i, view, 0)
 }
 
-func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate) {
+func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate, marked bool) {
+	user, _ := caller(i)
 	view, action, page, ok := parseID(i.MessageComponentData().CustomID)
 	private := i.Message != nil && i.Message.Flags&discordgo.MessageFlagsEphemeral != 0
 	switch {
 	case !ok:
 		return
-	case i.Member.User.ID != view.owner:
+	case user != view.owner:
 		whisper(s, i, "That's someone else's library. Run /catalogue to browse yours.")
 		return
 	case action == "stop":
 		l.cache.forget(view.session)
 		stop(s, i)
 		return
-	case view.nsfw && !private && !adult(s, i.ChannelID):
+	case view.nsfw && !private && !marked && !adult(s, i.ChannelID):
 		whisper(s, i, "This channel isn't marked NSFW any more. Run /catalogue again.")
 		return
 	case !l.has(view.session, page) && !l.Hub.Online(view.owner):
@@ -193,7 +225,8 @@ func (l *Link) fill(i *discordgo.InteractionCreate, view shelf, page int) ([]dis
 		l.cache.put(view.session, d)
 	}
 	files := []*discordgo.File{{Name: "catalogue.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(d.picture)}}
-	return card(i.Member.DisplayName(), view, d.got), files, nil
+	_, name := caller(i)
+	return card(name, view, d.got), files, nil
 }
 
 func card(name string, view shelf, got reply) []discordgo.MessageComponent {

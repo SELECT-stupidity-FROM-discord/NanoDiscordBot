@@ -32,7 +32,8 @@ func (l *Link) suggest(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			typed = o.StringValue()
 		}
 	}
-	list, err := l.categories(i.Member.User.ID)
+	user, _ := caller(i)
+	list, err := l.categories(user)
 	err = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionApplicationCommandAutocompleteResult,
 		Data: &discordgo.InteractionResponseData{Choices: choices(list, typed, err)},

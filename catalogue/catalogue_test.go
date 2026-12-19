@@ -207,3 +207,17 @@ func TestRender(t *testing.T) {
 		}
 	}
 }
+
+func TestOutsideAServer(t *testing.T) {
+	raw := []byte(`{"type":2,"data":{"name":"catalogue"},"user":{"id":"7","username":"reader"},"channel":{"nsfw":true}}`)
+	var i discordgo.InteractionCreate
+	if err := i.UnmarshalJSON(raw); err != nil {
+		t.Fatal(err)
+	}
+	if id, name := caller(&i); id != "7" || name != "reader" {
+		t.Fatal(id, name)
+	}
+	if !tagged(raw) || tagged([]byte(`{"channel":{}}`)) || tagged([]byte(`{}`)) {
+		t.Fatal("wrong NSFW tag")
+	}
+}
