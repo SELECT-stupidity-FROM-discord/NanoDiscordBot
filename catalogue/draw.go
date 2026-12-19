@@ -38,6 +38,8 @@ const (
 	columns, perPage = 5, 10
 	coverW, coverH   = 240, 360
 	edge, gap        = 32, 28
+	// Discord caps a picture's height, so it has to be this wide to fill the card.
+	spread = 64
 )
 
 func parse(file []byte) *opentype.Font {
@@ -66,10 +68,10 @@ func render(items []item) ([]byte, error) {
 		tops = append(tops, bottom)
 		bottom += coverH + 30 + 27*lines + gap
 	}
-	img := image.NewRGBA(image.Rect(0, 0, 2*edge+columns*coverW+(columns-1)*gap, bottom-gap+edge))
+	img := image.NewRGBA(image.Rect(0, 0, 2*edge+columns*coverW+(columns-1)*spread, bottom-gap+edge))
 	draw.Draw(img, img.Bounds(), ground, image.Point{}, draw.Src)
 	for i, it := range items {
-		at := image.Pt(edge+i%columns*(coverW+gap), tops[i/columns])
+		at := image.Pt(edge+i%columns*(coverW+spread), tops[i/columns])
 		drawCover(img, image.Rectangle{at, at.Add(image.Pt(coverW, coverH))}, it, title, label)
 		y := at.Y + coverH + 30
 		for _, line := range names[i] {

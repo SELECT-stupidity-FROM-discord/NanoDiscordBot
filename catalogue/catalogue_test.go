@@ -193,7 +193,7 @@ func TestRender(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, _, err := image.Decode(bytes.NewReader(data))
-		if err != nil || got.Bounds().Dx() != 1376 {
+		if err != nil || got.Bounds().Dx() != 1520 || got.Bounds().Dx()*2 < got.Bounds().Dy()*3 {
 			t.Fatal(err)
 		}
 		lowest := 0
