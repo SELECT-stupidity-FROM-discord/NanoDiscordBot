@@ -56,13 +56,16 @@ func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
 }
 
 func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	owner, nsfw, page, ok := parseID(i.MessageComponentData().CustomID)
+	owner, nsfw, action, page, ok := parseID(i.MessageComponentData().CustomID)
 	private := i.Message != nil && i.Message.Flags&discordgo.MessageFlagsEphemeral != 0
 	switch {
 	case !ok:
 		return
 	case i.Member.User.ID != owner:
 		whisper(s, i, "That's someone else's library. Run /catalogue to browse yours.")
+		return
+	case action == "stop":
+		stop(s, i)
 		return
 	case nsfw && !private && !adult(s, i.ChannelID):
 		whisper(s, i, "This channel isn't marked NSFW any more. Run /catalogue again.")
@@ -154,24 +157,58 @@ func card(name, userID string, nsfw bool, got reply) []discordgo.MessageComponen
 }
 
 func buttons(owner string, nsfw bool, page, pages int) discordgo.ActionsRow {
-	button := func(label string, to int) discordgo.Button {
-		return discordgo.Button{Style: discordgo.SecondaryButton, Label: label, CustomID: makeID(owner, nsfw, to), Disabled: to < 0 || to >= pages}
+	button := func(action, label string, to int, off bool) discordgo.Button {
+		return discordgo.Button{Style: discordgo.SecondaryButton, Label: label, CustomID: makeID(owner, nsfw, action, to), Disabled: off}
 	}
-	return discordgo.ActionsRow{Components: []discordgo.MessageComponent{button("◀ Previous", page-1), button("Next ▶", page+1)}}
+	start, end := page <= 0, page >= pages-1
+	halt := button("stop", "⏹ Stop", page, false)
+	halt.Style = discordgo.DangerButton
+	return discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+		button("first", "⏮ First", 0, start),
+		button("previous", "◀ Previous", page-1, start),
+		halt,
+		button("next", "Next ▶", page+1, end),
+		button("last", "Last ⏭", pages-1, end),
+	}}
 }
 
-func makeID(owner string, nsfw bool, page int) string {
-	return fmt.Sprintf("%s%s:%t:%d", prefix, owner, nsfw, page)
+func stop(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+		Type: discordgo.InteractionResponseUpdateMessage,
+		Data: &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsIsComponentsV2, Components: withoutButtons(i.Message.Components)},
+	})
+	if err != nil {
+		log.Print(err)
+	}
 }
 
-func parseID(id string) (owner string, nsfw bool, page int, ok bool) {
+func withoutButtons(body []discordgo.MessageComponent) []discordgo.MessageComponent {
+	var kept []discordgo.MessageComponent
+	for _, part := range body {
+		switch part := part.(type) {
+		case *discordgo.ActionsRow:
+			continue
+		case *discordgo.Container:
+			part.Components = withoutButtons(part.Components)
+		}
+		kept = append(kept, part)
+	}
+	return kept
+}
+
+// Button ids must differ even when two buttons lead to the same page.
+func makeID(owner string, nsfw bool, action string, page int) string {
+	return fmt.Sprintf("%s%s:%t:%s:%d", prefix, owner, nsfw, action, page)
+}
+
+func parseID(id string) (owner string, nsfw bool, action string, page int, ok bool) {
 	parts := strings.Split(strings.TrimPrefix(id, prefix), ":")
-	if len(parts) != 3 {
-		return "", false, 0, false
+	if len(parts) != 4 {
+		return
 	}
 	nsfw, err1 := strconv.ParseBool(parts[1])
-	page, err2 := strconv.Atoi(parts[2])
-	return parts[0], nsfw, page, err1 == nil && err2 == nil
+	page, err2 := strconv.Atoi(parts[3])
+	return parts[0], nsfw, parts[2], page, err1 == nil && err2 == nil
 }
 
 func adult(s *discordgo.Session, channelID string) bool {

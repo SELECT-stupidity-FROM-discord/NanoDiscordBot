@@ -87,13 +87,39 @@ func TestSignInConnectAndAsk(t *testing.T) {
 	}
 }
 
-func TestIDs(t *testing.T) {
-	owner, nsfw, page, ok := parseID(makeID("42", true, 3))
-	if !ok || owner != "42" || !nsfw || page != 3 {
-		t.Fatal(owner, nsfw, page, ok)
+func TestButtons(t *testing.T) {
+	for page := range 3 {
+		seen := map[string]bool{}
+		for _, part := range buttons("42", true, page, 3).Components {
+			b := part.(discordgo.Button)
+			owner, nsfw, _, _, ok := parseID(b.CustomID)
+			if !ok || owner != "42" || !nsfw || seen[b.CustomID] {
+				t.Fatalf("page %d: bad or repeated id %q", page, b.CustomID)
+			}
+			seen[b.CustomID] = true
+		}
+		if len(seen) != 5 {
+			t.Fatal(len(seen), "buttons")
+		}
 	}
-	if _, _, _, ok := parseID("cat:42"); ok {
+	if _, _, _, _, ok := parseID("cat:42:true:0"); ok {
 		t.Fatal("accepted a short id")
+	}
+}
+
+func TestStopKeepsThePicture(t *testing.T) {
+	var message discordgo.Message
+	err := json.Unmarshal([]byte(`{"components":[{"type":17,"components":[{"type":10,"content":"head"},{"type":12,"items":[{"media":{"url":"https://cdn.example/catalogue.jpg"}}]},{"type":1,"components":[{"type":2,"style":2,"custom_id":"x","label":"x"}]}]}]}`), &message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(withoutButtons(message.Components))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(raw)
+	if strings.Contains(got, "custom_id") || !strings.Contains(got, "catalogue.jpg") || !strings.Contains(got, "head") {
+		t.Fatal(got)
 	}
 }
 
@@ -102,7 +128,7 @@ func TestCard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"flags":32768`, "attachment://catalogue.jpg", "21 series · page 2 of 3", "cat:42:false:0", "cat:42:false:2"} {
+	for _, want := range []string{`"flags":32768`, "attachment://catalogue.jpg", "21 series · page 2 of 3", "cat:42:false:previous:0", "cat:42:false:next:2", "cat:42:false:last:2"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("missing %q in %s", want, raw)
 		}
