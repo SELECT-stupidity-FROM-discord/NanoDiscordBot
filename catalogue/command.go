@@ -34,6 +34,7 @@ type shelf struct {
 	owner    string
 	nsfw     bool
 	category int64
+	session  string
 }
 
 func (l *Link) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
@@ -48,7 +49,7 @@ func (l *Link) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreat
 }
 
 func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	view := shelf{owner: i.Member.User.ID, category: everything}
+	view := shelf{owner: i.Member.User.ID, category: everything, session: i.ID}
 	var pick string
 	for _, o := range i.ApplicationCommandData().Options {
 		switch o.Name {
@@ -102,12 +103,13 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		whisper(s, i, "That's someone else's library. Run /catalogue to browse yours.")
 		return
 	case action == "stop":
+		l.cache.forget(view.session)
 		stop(s, i)
 		return
 	case view.nsfw && !private && !adult(s, i.ChannelID):
 		whisper(s, i, "This channel isn't marked NSFW any more. Run /catalogue again.")
 		return
-	case !l.Hub.Online(view.owner):
+	case !l.has(view.session, page) && !l.Hub.Online(view.owner):
 		whisper(s, i, offline)
 		return
 	}
@@ -166,21 +168,32 @@ func publish(s *discordgo.Session, i *discordgo.Interaction, body []discordgo.Me
 	return err
 }
 
+func (l *Link) has(session string, page int) bool {
+	_, ok := l.cache.get(session, page)
+	return ok
+}
+
 func (l *Link) fill(i *discordgo.InteractionCreate, view shelf, page int) ([]discordgo.MessageComponent, []*discordgo.File, error) {
-	got, err := l.Hub.ask(view.owner, request{NSFW: view.nsfw, Page: page, PerPage: perPage, Category: view.category}, patience)
-	if err != nil {
-		return nil, nil, err
+	d, ok := l.cache.get(view.session, page)
+	if !ok {
+		got, err := l.Hub.ask(view.owner, request{NSFW: view.nsfw, Page: page, PerPage: perPage, Category: view.category}, patience)
+		if err != nil {
+			return nil, nil, err
+		}
+		if got.Total == 0 {
+			return []discordgo.MessageComponent{discordgo.TextDisplay{Content: "Nothing to show here yet."}}, nil, nil
+		}
+		got.Items = got.Items[:min(len(got.Items), perPage)]
+		picture, err := render(got.Items)
+		if err != nil {
+			return nil, nil, err
+		}
+		got.Items = nil
+		d = drawn{picture, got}
+		l.cache.put(view.session, d)
 	}
-	if got.Total == 0 {
-		return []discordgo.MessageComponent{discordgo.TextDisplay{Content: "Nothing to show here yet."}}, nil, nil
-	}
-	got.Items = got.Items[:min(len(got.Items), perPage)]
-	picture, err := render(got.Items)
-	if err != nil {
-		return nil, nil, err
-	}
-	files := []*discordgo.File{{Name: "catalogue.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(picture)}}
-	return card(i.Member.DisplayName(), view, got), files, nil
+	files := []*discordgo.File{{Name: "catalogue.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(d.picture)}}
+	return card(i.Member.DisplayName(), view, d.got), files, nil
 }
 
 func card(name string, view shelf, got reply) []discordgo.MessageComponent {
@@ -238,18 +251,18 @@ func withoutButtons(body []discordgo.MessageComponent) []discordgo.MessageCompon
 
 // Button ids must differ even when two buttons lead to the same page.
 func makeID(view shelf, action string, page int) string {
-	return fmt.Sprintf("%s%s:%t:%d:%s:%d", prefix, view.owner, view.nsfw, view.category, action, page)
+	return fmt.Sprintf("%s%s:%t:%d:%s:%s:%d", prefix, view.owner, view.nsfw, view.category, view.session, action, page)
 }
 
 func parseID(id string) (view shelf, action string, page int, ok bool) {
 	parts := strings.Split(strings.TrimPrefix(id, prefix), ":")
-	if len(parts) != 5 {
+	if len(parts) != 6 {
 		return
 	}
 	nsfw, err1 := strconv.ParseBool(parts[1])
 	category, err2 := strconv.ParseInt(parts[2], 10, 64)
-	page, err3 := strconv.Atoi(parts[4])
-	return shelf{parts[0], nsfw, category}, parts[3], page, err1 == nil && err2 == nil && err3 == nil
+	page, err3 := strconv.Atoi(parts[5])
+	return shelf{parts[0], nsfw, category, parts[3]}, parts[4], page, err1 == nil && err2 == nil && err3 == nil
 }
 
 func adult(s *discordgo.Session, channelID string) bool {

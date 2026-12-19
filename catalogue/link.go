@@ -33,6 +33,7 @@ type Link struct {
 	discord                          string
 	mu                               sync.Mutex
 	states                           map[string]pending
+	cache                            cache
 }
 
 func New(db *sql.DB, clientID, clientSecret, publicURL string) (*Link, error) {
