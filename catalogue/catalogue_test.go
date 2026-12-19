@@ -1,0 +1,111 @@
+package catalogue
+
+import (
+	"bytes"
+	"database/sql"
+	"image"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gorilla/websocket"
+	_ "modernc.org/sqlite"
+)
+
+func TestSignInConnectAndAsk(t *testing.T) {
+	db, err := sql.Open("sqlite", t.TempDir()+"/t.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	discord := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/oauth2/token" {
+			w.Write([]byte(`{"access_token":"a"}`))
+			return
+		}
+		w.Write([]byte(`{"id":"42","username":"sora"}`))
+	}))
+	defer discord.Close()
+	l, err := New(db, "app", "secret", "https://example.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.discord = discord.URL
+	mux := http.NewServeMux()
+	l.Routes(mux)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	visit := func(path string) *url.URL {
+		c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		res, err := c.Get(server.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		to, _ := url.Parse(res.Header.Get("Location"))
+		return to
+	}
+	state := visit("/link/start?port=5000&nonce=0123456789abcdef").Query().Get("state")
+	back := visit("/link/callback?code=c&state=" + state)
+	token := back.Query().Get("token")
+	if back.Host != "127.0.0.1:5000" || back.Query().Get("nonce") != "0123456789abcdef" || token == "" {
+		t.Fatalf("redirected to %s", back)
+	}
+	if again := visit("/link/callback?code=c&state=" + state); again.Host != "" {
+		t.Fatal("state was accepted twice")
+	}
+
+	ws := "ws" + strings.TrimPrefix(server.URL, "http") + "/link/ws"
+	if _, res, err := websocket.DefaultDialer.Dial(ws, http.Header{"Authorization": {"Bearer wrong"}}); err == nil || res.StatusCode != http.StatusUnauthorized {
+		t.Fatal("a wrong token connected")
+	}
+	app, _, err := websocket.DefaultDialer.Dial(ws, http.Header{"Authorization": {"Bearer " + token}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+	for !l.Hub.Online("42") {
+		time.Sleep(time.Millisecond)
+	}
+	go func() {
+		var ask request
+		app.ReadJSON(&ask)
+		app.WriteJSON(reply{ID: ask.ID, Total: 1, Pages: 1, Items: []item{{Title: "Bad Business"}}})
+	}()
+	got, err := l.Hub.ask("42", request{PerPage: perPage})
+	if err != nil || got.Total != 1 || got.Items[0].Title != "Bad Business" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if _, err := l.Hub.ask("7", request{}); err != errOffline {
+		t.Fatalf("stranger: %v", err)
+	}
+}
+
+func TestIDs(t *testing.T) {
+	owner, nsfw, page, ok := parseID(makeID("42", true, 3))
+	if !ok || owner != "42" || !nsfw || page != 3 {
+		t.Fatal(owner, nsfw, page, ok)
+	}
+	if _, _, _, ok := parseID("cat:42"); ok {
+		t.Fatal("accepted a short id")
+	}
+}
+
+func TestRender(t *testing.T) {
+	half := 0.5
+	items := []item{{Title: strings.Repeat("A very long title ", 9), Source: "Comix", Unread: 59, Read: &half}, {Title: "Done", CaughtUp: true, Cover: []byte("junk")}}
+	for n, want := range map[int]image.Point{2: {1108, 524}, 0: {1108, 524}} {
+		data, err := render(items[:n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil || got.Bounds().Size() != want {
+			t.Fatal(n, got.Bounds().Size(), err)
+		}
+	}
+}
