@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,17 +51,17 @@ func TestAward(t *testing.T) {
 	}
 }
 
-func TestLeaderboard(t *testing.T) {
+func TestTop(t *testing.T) {
 	l := open(t)
-	if got, err := l.leaderboard("g"); err != nil || got != "Nobody has earned XP yet." {
-		t.Fatalf("empty: %q, %v", got, err)
+	if got, err := l.top("g"); err != nil || len(got) != 0 {
+		t.Fatalf("empty: %v, %v", got, err)
 	}
 	for user, gain := range map[string]int{"1": 500, "2": 1300, "3": 500} {
 		l.award("g", user, gain, time.Unix(1000, 0))
 	}
-	want := "### Leaderboard\n**#1** <@2> · level 2 · 1,300 XP\n**#2** <@1> · level 1 · 500 XP\n**#2** <@3> · level 1 · 500 XP\n"
-	if got, err := l.leaderboard("g"); err != nil || got != want {
-		t.Fatalf("%q, %v", got, err)
+	want := []entry{{"2", 1, 1300}, {"1", 2, 500}, {"3", 2, 500}}
+	if got, err := l.top("g"); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("%v, %v", got, err)
 	}
 }
 
@@ -94,6 +95,16 @@ func TestCards(t *testing.T) {
 		"up":        notice(avatar, "Sora", 25),
 		"up-long":   notice(avatar, "TheLongestDisplayNameThatCanFit", 1000),
 		"up-silent": notice(nil, "Sora", 25),
+	}
+	var rows []row
+	for i, name := range []string{"Mika", "Ren", "Kuro", "Haru", "Yuna", "Kitsune", "Sora", "Kaz", "Aki", "Rin"} {
+		total := []int{204800, 167250, 142160, 103720, 78960, 52600, 38420, 31950, 26440, 18900}[i]
+		rows = append(rows, row{i + 1, total, name, avatar, name == "Sora"})
+	}
+	cards["board"] = board(rows)
+	cards["board-short"] = board([]row{{1, 2_000_000_000, "TheLongestDisplayNameThatCanFit", nil, true}})
+	if h := cards["board"].Bounds().Dy(); h != 1318 {
+		t.Errorf("full board is %d tall", h)
 	}
 	if w := cards["up"].Bounds().Dx(); w < 664 || w > 672 {
 		t.Errorf("short name is %d wide", w)

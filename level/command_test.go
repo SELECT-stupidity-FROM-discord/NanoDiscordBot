@@ -26,6 +26,9 @@ func TestHandlers(t *testing.T) {
 		if r.Host == "cdn.discordapp.com" {
 			return http.StatusNotFound, ""
 		}
+		if r.Method == http.MethodGet {
+			return http.StatusOK, `{"user":{"id":"7","username":"sora"}}`
+		}
 		body, _ := io.ReadAll(r.Body)
 		sent = append(sent, r.Method+" "+r.URL.Path+" "+string(body))
 		return http.StatusOK, "{}"
@@ -51,7 +54,7 @@ func TestHandlers(t *testing.T) {
 		{`{"name":"rank"}`, "rank.png"},
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"8"}],"resolved":{"users":{"8":{"id":"8","username":"gone"}}}}`, "rank.png"},
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"9"}],"resolved":{"users":{"9":{"id":"9","bot":true}},"members":{"9":{}}}}`, "Bots don't earn XP."},
-		{`{"name":"leaderboard"}`, `\u003c@7\u003e`},
+		{`{"name":"leaderboard"}`, "leaderboard.png"},
 	} {
 		sent = nil
 		var i discordgo.InteractionCreate

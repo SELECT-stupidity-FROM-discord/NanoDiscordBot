@@ -37,24 +37,25 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 		log.Print(err)
 		return
 	}
-	// Listing people must not ping them.
-	edit := &discordgo.WebhookEdit{AllowedMentions: &discordgo.MessageAllowedMentions{}}
+	var file *discordgo.File
 	var reply string
 	if name == "leaderboard" {
-		reply, err = l.leaderboard(i.GuildID)
+		file, err = l.leaderboard(s, i.GuildID, i.Member.User.ID)
+		reply = "Nobody has earned XP yet."
 	} else if member := target(i); member.User.Bot {
 		reply = "Bots don't earn XP."
 	} else {
-		var file *discordgo.File
-		if file, err = l.rank(i.GuildID, member); err == nil {
-			edit.Files = []*discordgo.File{file}
-		}
+		file, err = l.rank(i.GuildID, member)
 	}
-	if err != nil {
+	edit := &discordgo.WebhookEdit{}
+	switch {
+	case err != nil:
 		log.Print(err)
 		reply = "❌ Something went wrong."
-	}
-	if reply != "" {
+		edit.Content = &reply
+	case file != nil:
+		edit.Files = []*discordgo.File{file}
+	default:
 		edit.Content = &reply
 	}
 	if _, err := s.InteractionResponseEdit(i.Interaction, edit); err != nil {
@@ -88,4 +89,13 @@ func (l *Levels) rank(guildID string, m *discordgo.Member) (*discordgo.File, err
 		log.Print(err)
 	}
 	return attach("rank.png", card(avatar, named(m.DisplayName(), m.User.Username), m.User.Username, stats))
+}
+
+// leaderboard returns no file while nobody has XP.
+func (l *Levels) leaderboard(s *discordgo.Session, guildID, viewerID string) (*discordgo.File, error) {
+	entries, err := l.top(guildID)
+	if err != nil || len(entries) == 0 {
+		return nil, err
+	}
+	return attach("leaderboard.png", board(faces(s, guildID, viewerID, entries)))
 }
