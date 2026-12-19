@@ -36,7 +36,7 @@ func TestBanner(t *testing.T) {
 			}
 		}
 	}
-	if covers(b.heavy, "ゆき") || !covers(b.heavy, "Sora") {
+	if canvas.Covers(b.heavy, "ゆき") || !canvas.Covers(b.heavy, "Sora") {
 		t.Error("glyph coverage check is wrong")
 	}
 	out, err := b.Render(image.NewRGBA(image.Rect(0, 0, 8, 8)), "ゆき", "yuki", 1248)

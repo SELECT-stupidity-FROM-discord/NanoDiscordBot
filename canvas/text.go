@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -47,4 +48,14 @@ func Wrap(f font.Face, s string, width int) []string {
 		runes = []rune(strings.TrimSpace(string(runes[n:])))
 	}
 	return lines
+}
+
+func Covers(f *opentype.Font, s string) bool {
+	var buf sfnt.Buffer
+	for _, r := range s {
+		if i, err := f.GlyphIndex(&buf, r); err != nil || i == 0 {
+			return false
+		}
+	}
+	return true
 }

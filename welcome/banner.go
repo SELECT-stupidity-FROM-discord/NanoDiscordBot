@@ -8,7 +8,6 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
-	"math"
 	"os"
 
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
@@ -71,9 +70,9 @@ func (b *Banner) Render(avatar image.Image, name, username string, number int) (
 	spot := image.Rect(122, 205, 336, 419)
 	scaled := image.NewRGBA(image.Rect(0, 0, spot.Dx(), spot.Dy()))
 	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), avatar, avatar.Bounds(), xdraw.Src, nil)
-	draw.DrawMask(img, spot, scaled, image.Point{}, disc(spot.Dx()), image.Point{}, draw.Over)
+	draw.DrawMask(img, spot, scaled, image.Point{}, canvas.Round{W: spot.Dx(), H: spot.Dy(), R: float64(spot.Dx()) / 2}, image.Point{}, draw.Over)
 
-	if !covers(b.heavy, name) {
+	if !canvas.Covers(b.heavy, name) {
 		name = username
 	}
 	size, lines := b.wrap(name)
@@ -99,26 +98,4 @@ func (b *Banner) wrap(name string) (float64, []string) {
 			return size, lines
 		}
 	}
-}
-
-func covers(f *opentype.Font, s string) bool {
-	var buf sfnt.Buffer
-	for _, r := range s {
-		if i, err := f.GlyphIndex(&buf, r); err != nil || i == 0 {
-			return false
-		}
-	}
-	return true
-}
-
-type disc int
-
-func (disc) ColorModel() color.Model { return color.AlphaModel }
-
-func (d disc) Bounds() image.Rectangle { return image.Rect(0, 0, int(d), int(d)) }
-
-func (d disc) At(x, y int) color.Color {
-	r := float64(d) / 2
-	edge := r - math.Hypot(float64(x)+.5-r, float64(y)+.5-r) + .5
-	return color.Alpha{uint8(255 * max(0, min(1, edge)))}
 }
