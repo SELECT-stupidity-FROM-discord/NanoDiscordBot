@@ -64,40 +64,59 @@ func (l *Link) about(s *discordgo.Session, i *discordgo.InteractionCreate, marke
 }
 
 func detail(header string, got series, personal bool, extra ...discordgo.MessageComponent) ([]discordgo.MessageComponent, []*discordgo.File) {
-	var facts []string
-	for _, fact := range []string{got.Source, got.Status, got.Author} {
-		if fact != "" {
-			facts = append(facts, fact)
+	parts := []discordgo.MessageComponent{discordgo.TextDisplay{Content: "-# " + header}}
+	var files []*discordgo.File
+	attach := func(name string, data []byte) {
+		files = []*discordgo.File{{Name: name, ContentType: "image/jpeg", Reader: bytes.NewReader(data)}}
+		shown := picture(name)
+		about := clip(got.Title, 200)
+		shown.Items[0].Description = &about
+		parts = append(parts, shown)
+	}
+	drawing, err := poster(got, personal)
+	if err != nil {
+		log.Print(err)
+	}
+	// A title the fonts can't draw is left to Discord, above the bare cover.
+	if err == nil && drawable(semiBold, got.Title) == strings.Join(strings.Fields(got.Title), " ") {
+		attach("series.jpg", drawing)
+	} else {
+		parts = append(parts, discordgo.TextDisplay{Content: words(got, personal)})
+		if len(got.Cover) > 0 {
+			attach("cover.jpg", got.Cover)
 		}
 	}
 	story := shorten(got.Description, 2900)
 	if story == "" {
 		story = "No description."
 	}
-	if len(got.Genres) > 0 {
-		story += "\n-# " + clip(strings.Join(got.Genres[:min(len(got.Genres), 6)], " · "), 200)
-	}
-	progress := fmt.Sprintf("**%d chapters**", got.Chapters)
-	if got.Latest != "" {
-		progress += " · latest: " + clip(got.Latest, 100)
-	}
-	if personal && got.At != "" {
-		progress += "\nYou're at " + clip(got.At, 100)
-		if got.Unread > 0 {
-			progress += fmt.Sprintf(" · %d new", got.Unread)
+	parts = append(parts, discordgo.TextDisplay{Content: story})
+	return boxed(append(parts, extra...)...), files
+}
+
+// What the poster shows, as text.
+func words(got series, personal bool) string {
+	var facts []string
+	for _, fact := range []string{got.Source, got.Status, got.Author} {
+		if fact != "" {
+			facts = append(facts, fact)
 		}
 	}
-	parts := []discordgo.MessageComponent{
-		discordgo.TextDisplay{Content: fmt.Sprintf("-# %s\n## %s\n-# %s", header, clip(got.Title, 200), clip(strings.Join(facts, " · "), 200))},
+	out := fmt.Sprintf("## %s\n-# %s", clip(got.Title, 200), clip(strings.Join(facts, " · "), 200))
+	if len(got.Genres) > 0 {
+		out += "\n-# " + clip(strings.Join(got.Genres[:min(len(got.Genres), 6)], " · "), 200)
 	}
-	var files []*discordgo.File
-	// A gallery, since Discord crops a section's thumbnail to a square.
-	if len(got.Cover) > 0 {
-		files = []*discordgo.File{{Name: "cover.jpg", ContentType: "image/jpeg", Reader: bytes.NewReader(got.Cover)}}
-		parts = append(parts, picture("cover.jpg"))
+	out += fmt.Sprintf("\n**%d chapters**", got.Chapters)
+	if got.Latest != "" {
+		out += " · latest: " + clip(got.Latest, 100)
 	}
-	parts = append(parts, discordgo.TextDisplay{Content: story}, discordgo.TextDisplay{Content: progress})
-	return boxed(append(parts, extra...)...), files
+	if personal && got.At != "" {
+		out += "\nYou're at " + clip(got.At, 100)
+		if got.Unread > 0 {
+			out += fmt.Sprintf(" · %d new", got.Unread)
+		}
+	}
+	return out
 }
 
 // Cuts at a line, or else a word, so a link isn't left in half.

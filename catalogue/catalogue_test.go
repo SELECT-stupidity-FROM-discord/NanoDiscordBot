@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"image"
+	"image/draw"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -230,5 +232,38 @@ func TestShorten(t *testing.T) {
 	}
 	if shorten("short", 10) != "short" || shorten("one two three", 9) != "one two\n…" {
 		t.Fatal("wrong cut")
+	}
+}
+
+func TestPoster(t *testing.T) {
+	var cover bytes.Buffer
+	art := image.NewRGBA(image.Rect(0, 0, 400, 600))
+	draw.Draw(art, art.Bounds(), accent, image.Point{}, draw.Src)
+	if err := jpeg.Encode(&cover, art, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := series{Title: strings.Repeat("Patron of Villains ", 8), Source: "Comix", Status: "Ongoing", Author: "Glononja (글로노동자), TLB", Genres: []string{"Manhwa", "Long Strip", "Action", "Comedy", "Drama", "Fantasy", "Adventure"}, Chapters: 66, Latest: "Chapter 66", At: "Chapter 10", Unread: 2, Cover: cover.Bytes()}
+	for _, shown := range []series{got, {Title: "No cover"}} {
+		data, err := poster(shown, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		drawing, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil || drawing.Bounds().Dx() != posterW {
+			t.Fatal(err)
+		}
+		if shown.Cover != nil && drawing.Bounds().Dy() < 600+2*edge {
+			t.Fatal("cover cut short", drawing.Bounds())
+		}
+	}
+	if out := drawable(regular, got.Author); out != "Glononja, TLB" {
+		t.Fatalf("%q", out)
+	}
+	if raw, _ := json.Marshal(words(series{Title: "나 혼자만 레벨업"}, false)); !strings.Contains(string(raw), "나 혼자만") {
+		t.Fatal(string(raw))
+	}
+	_, files := detail("h", series{Title: "나 혼자만 레벨업", Cover: cover.Bytes()}, false)
+	if len(files) != 1 || files[0].Name != "cover.jpg" {
+		t.Fatal("a Korean title was drawn")
 	}
 }

@@ -148,15 +148,12 @@ func TestEveryCommand(t *testing.T) {
 	}
 	wants(t, "nsfw category", run("random", `{"name":"category","type":3,"value":"#3"}`, false), private, "rnd:7:true:3:k1:again")
 
-	wants(t, "series", run("series", `{"name":"title","type":3,"value":"bad business"}`, false), "## Bad Business", "Comix · Ongoing", "You're at Ch. 10 · 2 new", `"url":"attachment://cover.jpg"`, `"type":12`)
+	wants(t, "series", run("series", `{"name":"title","type":3,"value":"bad business"}`, false), "reader7's library", `"url":"attachment://series.jpg"`, `"description":"Bad Business"`, "A story.")
 	if got := run("series", `{"name":"title","type":3,"value":"#k1"}`, false); strings.Contains(got, `"type":11`) {
 		t.Error("cover is a cropped thumbnail", got)
 	}
 	recommend := run("recommend", `{"name":"title","type":3,"value":"#k1"}`, false)
 	wants(t, "recommend", recommend, "reader7 recommends")
-	if strings.Contains(recommend, "You're at") {
-		t.Error("recommend shows progress")
-	}
 	wants(t, "adult series", run("series", adultTitle, false), private)
 	if got := run("series", adultTitle, true); strings.Contains(got, private) {
 		t.Error("private in an NSFW channel", got)
