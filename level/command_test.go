@@ -54,7 +54,6 @@ func TestHandlers(t *testing.T) {
 		t.Fatalf("sent %d, %.200v", len(sent), sent)
 	}
 
-	// A chosen channel takes the card; a broken one hands it back.
 	for user, want := range map[string][]string{"30": {"/channels/5/"}, "31": {"/channels/6/", "/channels/2/"}} {
 		sent = nil
 		l.Set("1", strings.Split(want[0], "/")[2])

@@ -28,7 +28,6 @@ type rig struct {
 	asks atomic.Int32
 }
 
-// A bot with a fake Discord that records what it is sent, and fake NanoYomis for users 7 and 8.
 func newRig(t *testing.T) *rig {
 	db, err := sql.Open("sqlite", t.TempDir()+"/t.db")
 	if err != nil {
@@ -101,7 +100,6 @@ func newRig(t *testing.T) *rig {
 	return r
 }
 
-// Runs one interaction from user in a DM and returns everything sent to Discord for it.
 func (r *rig) do(t *testing.T, user string, kind int, data string, tagged bool) string {
 	raw := []byte(`{"id":"99","application_id":"app","token":"tok","channel_id":"5","type":` + string(rune('0'+kind)) + `,"data":` + data + `,"user":{"id":"` + user + `","username":"reader` + user + `"},"message":{"id":"` + snowflake(time.Now()) + `"}}`)
 	var i discordgo.InteractionCreate

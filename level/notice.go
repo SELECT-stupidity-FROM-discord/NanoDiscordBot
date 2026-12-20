@@ -11,7 +11,6 @@ import (
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
 )
 
-// notice is the level-up card, 664 to 976 wide to suit the name.
 func notice(avatar image.Image, name string, level int) *image.RGBA {
 	const intro, narrowest, widest = "Reached ", 664, 976
 	reached := "level " + strconv.Itoa(level)

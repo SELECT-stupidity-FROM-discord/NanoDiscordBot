@@ -82,7 +82,6 @@ func main() {
 	commands := append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, help.Command)
 	commands = append(commands, level.Commands...)
 	commands = append(commands, catalogue.Commands...)
-	// Unmarked commands would follow the app into user installs, where only the library ones work.
 	for _, command := range commands {
 		if command.IntegrationTypes == nil {
 			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}

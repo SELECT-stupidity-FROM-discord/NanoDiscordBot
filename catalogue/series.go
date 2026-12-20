@@ -77,7 +77,6 @@ func detail(header string, got series, personal bool, extra ...discordgo.Message
 	if err != nil {
 		log.Print(err)
 	}
-	// A title the fonts can't draw is left to Discord, above the bare cover.
 	if err == nil && drawable(semiBold, got.Title) == strings.Join(strings.Fields(got.Title), " ") {
 		attach("series.jpg", drawing)
 	} else {
@@ -94,7 +93,6 @@ func detail(header string, got series, personal bool, extra ...discordgo.Message
 	return boxed(append(parts, extra...)...), files
 }
 
-// What the poster shows, as text.
 func words(got series, personal bool) string {
 	var facts []string
 	for _, fact := range []string{got.Source, got.Status, got.Author} {
@@ -119,7 +117,6 @@ func words(got series, personal bool) string {
 	return out
 }
 
-// Cuts at a line, or else a word, so a link isn't left in half.
 func shorten(s string, limit int) string {
 	r := []rune(s)
 	if len(r) <= limit {

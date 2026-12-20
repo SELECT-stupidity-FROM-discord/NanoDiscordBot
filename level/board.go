@@ -16,7 +16,6 @@ type row struct {
 	you         bool
 }
 
-// board is the /leaderboard card, shorter when fewer than ten have XP.
 func board(rows []row) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, 1200, 278+104*max(2, len(rows))))
 	draw.Draw(img, img.Bounds(), paper, image.Point{}, draw.Src)

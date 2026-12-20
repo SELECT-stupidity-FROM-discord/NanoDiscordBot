@@ -13,7 +13,6 @@ import (
 
 var client = &http.Client{Timeout: 15 * time.Second}
 
-// Avatar downloads a Discord avatar, taking the still frame of animated ones.
 func Avatar(url string) (image.Image, error) {
 	res, err := client.Get(strings.Replace(url, ".gif", ".png", 1))
 	if err != nil {

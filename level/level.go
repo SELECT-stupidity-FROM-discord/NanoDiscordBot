@@ -51,7 +51,6 @@ func (l *Levels) OnMessage(s *discordgo.Session, m *discordgo.MessageCreate) {
 	l.announce(s, m.GuildID, m.ChannelID, notice(avatar, named(member.DisplayName(), m.Author.Username), reached))
 }
 
-// announce posts in the chosen channel, or where the level was reached if there is none or it fails.
 func (l *Levels) announce(s *discordgo.Session, guildID, from string, card image.Image) {
 	channels := []string{from}
 	if chosen := l.Get(guildID); chosen != "" && chosen != from {
@@ -69,7 +68,6 @@ func (l *Levels) announce(s *discordgo.Session, guildID, from string, card image
 	}
 }
 
-// award counts a message and returns the level it reached, or 0.
 func (l *Levels) award(guildID, userID string, gain int, now time.Time) (int, error) {
 	var xp int
 	err := l.db.QueryRow(`INSERT INTO levels SELECT ?, ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM optouts WHERE user_id = ?)
@@ -99,7 +97,6 @@ func (l *Levels) stats(guildID, userID string) (s stats, err error) {
 	return s, err
 }
 
-// progress splits total XP into the level, the XP into it, and the XP that level takes.
 func progress(total int) (level, xp, needed int) {
 	for needed = base; total >= needed; needed = 5*level*level + 50*level + base {
 		total -= needed

@@ -17,7 +17,6 @@ import (
 
 const posterW, posterCover = 1200, 400
 
-// Leaves out what the embedded fonts can't draw, such as Korean.
 func drawable(f *opentype.Font, s string) string {
 	var buf sfnt.Buffer
 	kept := strings.Map(func(r rune) rune {
@@ -30,7 +29,6 @@ func drawable(f *opentype.Font, s string) string {
 	return strings.ReplaceAll(kept, " ,", ",")
 }
 
-// The cover whole, with the details beside it.
 func poster(got series, personal bool) ([]byte, error) {
 	title, body, tag := canvas.Face(semiBold, 58), canvas.Face(regular, 34), canvas.Face(regular, 28)
 
@@ -108,7 +106,6 @@ func poster(got series, personal bool) ([]byte, error) {
 		draw.DrawMask(img, at, surface, image.Point{}, rounded{image.Rectangle{Max: box.Size()}, 24}, image.Point{}, draw.Over)
 		canvas.Write(img, text, tag, at.Min.X+18, at.Min.Y+33, 0, words[n])
 	}
-	// Progress sits at the foot, level with the bottom of the cover.
 	for n, line := range progress {
 		ink := text
 		if n > 0 {

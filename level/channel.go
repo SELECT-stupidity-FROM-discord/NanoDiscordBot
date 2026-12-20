@@ -8,7 +8,6 @@ import (
 
 const canPost = discordgo.PermissionViewChannel | discordgo.PermissionSendMessages | discordgo.PermissionAttachFiles
 
-// choose saves where level-ups go and says what happened.
 func (l *Levels) choose(s *discordgo.Session, i *discordgo.InteractionCreate) (string, error) {
 	channelID := i.ChannelID
 	for _, option := range i.ApplicationCommandData().Options {

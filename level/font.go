@@ -45,7 +45,6 @@ func template() image.Image {
 	return img
 }
 
-// named picks the first name the card's Latin fonts can draw.
 func named(names ...string) string {
 	for _, name := range names {
 		if name != "" && canvas.Covers(bold, name) {

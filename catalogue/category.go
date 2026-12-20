@@ -10,7 +10,6 @@ import (
 
 const everything = -1
 
-// Discord gives an autocomplete three seconds.
 const quickly = 2 * time.Second
 
 type category struct {
@@ -34,7 +33,6 @@ func (l *Link) suggestCategories(s *discordgo.Session, i *discordgo.InteractionC
 	suggest(s, i, choices(list, typed(i), err, "No matching category"))
 }
 
-// Applies the category option. An NSFW category always counts as asking for NSFW.
 func (l *Link) narrow(s *discordgo.Session, i *discordgo.InteractionCreate, userID string) (category, bool) {
 	pick := word(i, "category")
 	if pick == "" {

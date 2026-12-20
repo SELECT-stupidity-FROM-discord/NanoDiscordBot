@@ -15,7 +15,6 @@ type stats struct {
 	level, rank, xp, needed, total, messages int
 }
 
-// card is the /rank card.
 func card(avatar image.Image, name, username string, s stats) *image.RGBA {
 	img := image.NewRGBA(blank.Bounds())
 	draw.Draw(img, img.Bounds(), blank, image.Point{}, draw.Src)
@@ -53,7 +52,6 @@ func card(avatar image.Image, name, username string, s stats) *image.RGBA {
 	return img
 }
 
-// reader writes the name on one line, or on two once one would be too small.
 func reader(img draw.Image, name string, room float64) {
 	const x, y = 622, 181
 	if size := fitted(bold, 87, room, name); size >= 49 {
@@ -92,7 +90,6 @@ func split(name string, room float64) (first, second string, size float64) {
 	return string(runes[:n]), second, 35
 }
 
-// short writes 100000 and up as 100K, 1.2M and so on, rounding down.
 func short(n int) string {
 	if n < 100_000 {
 		return humanize.Comma(int64(n))

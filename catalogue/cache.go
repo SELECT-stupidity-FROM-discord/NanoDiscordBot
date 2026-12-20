@@ -17,7 +17,6 @@ type drawn struct {
 	got     reply
 }
 
-// A series opened from a page.
 type opened struct {
 	body []discordgo.MessageComponent
 	name string
@@ -30,13 +29,11 @@ type session struct {
 	used   time.Time
 }
 
-// What was already drawn, per message.
 type cache struct {
 	mu       sync.Mutex
 	sessions map[string]*session
 }
 
-// The caller holds the lock.
 func (c *cache) live(id string) *session {
 	s := c.sessions[id]
 	if s == nil || time.Since(s.used) > keepFor {
@@ -46,7 +43,6 @@ func (c *cache) live(id string) *session {
 	return s
 }
 
-// The caller holds the lock.
 func (c *cache) start(id string) *session {
 	if c.sessions == nil {
 		c.sessions = map[string]*session{}

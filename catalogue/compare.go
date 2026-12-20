@@ -75,7 +75,6 @@ func (l *Link) answer(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	}
 }
 
-// Sources name a series differently in punctuation and case.
 func plain(name string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
@@ -125,7 +124,6 @@ func (l *Link) common(owner, other string) ([]discordgo.MessageComponent, []*dis
 	got.Items = got.Items[:min(len(got.Items), perPage)]
 	shown := map[string]bool{}
 	for n, it := range got.Items {
-		// The covers come from one side's library, so their reading progress is left off.
 		got.Items[n] = item{Title: it.Title, Cover: it.Cover}
 		shown[it.Title] = true
 	}

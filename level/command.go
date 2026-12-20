@@ -55,48 +55,27 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 	if i.Type != discordgo.InteractionApplicationCommand {
 		return
 	}
-	name := i.ApplicationCommandData().Name
-	if name != "rank" && name != "leaderboard" && name != "level-channel" && name != "leveling" {
+	response := &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
+	switch i.ApplicationCommandData().Name {
+	case "rank", "leaderboard":
+	case "level-channel", "leveling":
+		response.Data = &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral}
+	default:
 		return
 	}
-	response := &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
-	if name == "level-channel" || name == "leveling" {
-		response.Data = &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral}
+	if err := s.InteractionRespond(i.Interaction, response); err != nil {
+		log.Print(err)
+		return
 	}
-	err := s.InteractionRespond(i.Interaction, response)
+	reply, file, err := l.answer(s, i)
 	if err != nil {
 		log.Print(err)
-		return
+		reply, file = "❌ Something went wrong.", nil
 	}
-	var file *discordgo.File
-	var reply string
-	if name == "leveling" {
-		reply, err = l.opt(i.Member.User.ID, i.ApplicationCommandData().Options[0].BoolValue())
-	} else if name == "level-channel" {
-		reply, err = l.choose(s, i)
-	} else if name == "leaderboard" {
-		file, err = l.leaderboard(s, i.GuildID, i.Member.User.ID)
-		reply = "Nobody has earned XP yet."
-	} else if member := target(i); member.User.Bot {
-		reply = "Bots don't earn XP."
-	} else {
-		var out bool
-		if out, err = l.optedOut(member.User.ID); out {
-			reply = "<@" + member.User.ID + "> has opted out of leveling."
-		} else if err == nil {
-			file, err = l.rank(i.GuildID, member)
-		}
-	}
-	// Naming someone must not ping them.
 	edit := &discordgo.WebhookEdit{AllowedMentions: &discordgo.MessageAllowedMentions{}}
-	switch {
-	case err != nil:
-		log.Print(err)
-		reply = "❌ Something went wrong."
-		edit.Content = &reply
-	case file != nil:
+	if file != nil {
 		edit.Files = []*discordgo.File{file}
-	default:
+	} else {
 		edit.Content = &reply
 	}
 	if _, err := s.InteractionResponseEdit(i.Interaction, edit); err != nil {
@@ -104,7 +83,31 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 	}
 }
 
-// target is the member asked about, who may have left the server.
+func (l *Levels) answer(s *discordgo.Session, i *discordgo.InteractionCreate) (reply string, file *discordgo.File, err error) {
+	data := i.ApplicationCommandData()
+	switch data.Name {
+	case "leveling":
+		reply, err = l.opt(i.Member.User.ID, data.Options[0].BoolValue())
+	case "level-channel":
+		reply, err = l.choose(s, i)
+	case "leaderboard":
+		reply = "Nobody has earned XP yet."
+		file, err = l.leaderboard(s, i.GuildID, i.Member.User.ID)
+	case "rank":
+		member := target(i)
+		if member.User.Bot {
+			return "Bots don't earn XP.", nil, nil
+		}
+		out, err := l.optedOut(member.User.ID)
+		if err != nil || out {
+			return "<@" + member.User.ID + "> has opted out of leveling.", nil, err
+		}
+		file, err = l.rank(i.GuildID, member)
+		return "", file, err
+	}
+	return reply, file, err
+}
+
 func target(i *discordgo.InteractionCreate) *discordgo.Member {
 	member := *i.Member
 	data := i.ApplicationCommandData()
@@ -132,7 +135,6 @@ func (l *Levels) rank(guildID string, m *discordgo.Member) (*discordgo.File, err
 	return attach("rank.png", card(avatar, named(m.DisplayName(), m.User.Username), m.User.Username, stats))
 }
 
-// leaderboard returns no file while nobody has XP.
 func (l *Levels) leaderboard(s *discordgo.Session, guildID, viewerID string) (*discordgo.File, error) {
 	entries, err := l.top(guildID)
 	if err != nil || len(entries) == 0 {

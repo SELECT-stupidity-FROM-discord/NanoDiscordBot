@@ -10,7 +10,6 @@ import (
 	"golang.org/x/image/math/f64"
 )
 
-// portrait lays the photo and handle onto the template's tilted polaroid, under its tape.
 func portrait(card *image.RGBA, avatar image.Image, name, username string) {
 	mount := image.NewRGBA(image.Rect(0, 0, 352, 386))
 	photo := image.Rect(16, 16, 336, 336)
@@ -30,7 +29,6 @@ func portrait(card *image.RGBA, avatar image.Image, name, username string) {
 	draw.Draw(card, card.Bounds(), layer, image.Point{}, draw.Over)
 }
 
-// tape tints the part of the layer under the strip the template already has.
 func tape(layer *image.RGBA) {
 	sin, cos := math.Sincos(.037)
 	for y := 55; y < 110; y++ {

@@ -8,7 +8,6 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
-// The dropdown of the series on a page.
 func chooser(view shelf, got reply) (discordgo.ActionsRow, bool) {
 	var options []discordgo.SelectMenuOption
 	seen := map[string]bool{}
@@ -27,7 +26,6 @@ func chooser(view shelf, got reply) (discordgo.ActionsRow, bool) {
 	return discordgo.ActionsRow{Components: []discordgo.MessageComponent{menu}}, len(options) > 0
 }
 
-// Puts a series in the page's place, with a way back.
 func (l *Link) reveal(s *discordgo.Session, i *discordgo.InteractionCreate, view shelf, page int, key string) {
 	shown, ok := l.cache.opened(view.session, key)
 	if !ok {

@@ -13,7 +13,6 @@ import (
 
 const prefix = "cat:"
 
-// The commands that page through covers. The catalogue's list has no name.
 var lists = map[string]struct{ title, empty string }{
 	"":        {"%s's library", "Nothing to show here yet."},
 	"reading": {"What %s is reading", "Nothing in progress right now."},
@@ -39,7 +38,6 @@ func (l *Link) open(s *discordgo.Session, i *discordgo.InteractionCreate, marked
 		whisper(s, i, offline)
 		return
 	}
-	// Looked up before replying, since an NSFW category decides who may see the reply.
 	picked, ok := l.narrow(s, i, owner)
 	if !ok {
 		return
@@ -58,7 +56,6 @@ func (l *Link) turn(s *discordgo.Session, i *discordgo.InteractionCreate, marked
 	user, _ := caller(i)
 	view, action, page, ok := parseID(i.MessageComponentData().CustomID)
 	private := i.Message != nil && i.Message.Flags&discordgo.MessageFlagsEphemeral != 0
-	// A choice from the dropdown opens a series; every button shows a page.
 	var key string
 	if values := i.MessageComponentData().Values; action == "pick" && len(values) == 1 {
 		key = values[0]
@@ -165,7 +162,6 @@ func buttons(view shelf, page, pages int) discordgo.ActionsRow {
 	}}
 }
 
-// Button ids must differ even when two buttons lead to the same page.
 func makeID(view shelf, action string, page int) string {
 	return fmt.Sprintf("%s%s:%t:%d:%s:%s:%d:%s", prefix, view.owner, view.nsfw, view.category, view.session, action, page, view.list)
 }

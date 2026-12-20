@@ -6,7 +6,6 @@ import (
 	"math"
 )
 
-// Round is an anti-aliased rounded rectangle mask; a square with R at half its width is a disc.
 type Round struct {
 	W, H int
 	R    float64

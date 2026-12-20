@@ -45,7 +45,6 @@ func choices[T named](list []T, typed string, err error, none string) []*discord
 	return []*discordgo.ApplicationCommandOptionChoice{{Name: none, Value: "#none"}}
 }
 
-// A picked suggestion arrives as "#id", anything typed by hand as a name.
 func match[T named](list []T, pick string) (T, bool) {
 	for _, entry := range list {
 		if id, name, _ := entry.choice(); pick == "#"+id || strings.EqualFold(pick, name) {

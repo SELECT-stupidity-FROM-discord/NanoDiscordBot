@@ -11,7 +11,6 @@ import (
 
 const offline = "Your NanoYomi isn't connected. Open it, then go to Settings → Accounts & sync → Discord."
 
-// discordgo drops the channel sent with an interaction, the only view of its NSFW tag where the bot isn't a member.
 func (l *Link) OnEvent(s *discordgo.Session, e *discordgo.Event) {
 	if i, ok := e.Struct.(*discordgo.InteractionCreate); ok {
 		l.handle(s, i, tagged(e.RawData))
@@ -27,7 +26,6 @@ func tagged(raw []byte) bool {
 	return json.Unmarshal(raw, &sent) == nil && sent.Channel.NSFW
 }
 
-// Outside a server Discord sends a user instead of a member.
 func caller(i *discordgo.InteractionCreate) (id, name string) {
 	if i.Member != nil {
 		return i.Member.User.ID, i.Member.DisplayName()
@@ -111,7 +109,6 @@ func picture(name string) discordgo.MediaGallery {
 	return discordgo.MediaGallery{Items: []discordgo.MediaGalleryItem{{Media: discordgo.UnfurledMediaItem{URL: "attachment://" + name}}}}
 }
 
-// Writes a deferred reply. After a button, an error is whispered so the message keeps what it showed.
 func finish(s *discordgo.Session, i *discordgo.InteractionCreate, body []discordgo.MessageComponent, files []*discordgo.File, err error) {
 	if err != nil {
 		log.Print(err)
@@ -138,7 +135,6 @@ type edit struct {
 	Flags discordgo.MessageFlags `json:"flags"`
 }
 
-// WebhookEdit can't set flags, and a deferred reply only becomes a v2 message through its edit.
 func publish(s *discordgo.Session, i *discordgo.Interaction, body []discordgo.MessageComponent, files []*discordgo.File) error {
 	contentType, data, err := discordgo.MultipartBodyWithJSON(edit{
 		WebhookEdit: discordgo.WebhookEdit{

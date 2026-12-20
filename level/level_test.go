@@ -105,7 +105,6 @@ func TestShort(t *testing.T) {
 	}
 }
 
-// Set CARDS to a folder to look at the drawings.
 func TestCards(t *testing.T) {
 	avatar := image.Image(nil)
 	if path := os.Getenv("AVATAR"); path != "" {

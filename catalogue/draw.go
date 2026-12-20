@@ -38,8 +38,7 @@ const (
 	columns, perPage = 5, 10
 	coverW, coverH   = 240, 360
 	edge, gap        = 32, 28
-	// Discord caps a picture's height, so it has to be this wide to fill the card.
-	spread = 64
+	spread           = 64
 )
 
 func parse(file []byte) *opentype.Font {

@@ -30,7 +30,6 @@ func (l *Levels) top(guildID string) ([]entry, error) {
 	return entries, rows.Err()
 }
 
-// faces looks up the name and photo of everyone on the board at once.
 func faces(s *discordgo.Session, guildID, viewerID string, entries []entry) []row {
 	rows := make([]row, len(entries))
 	var wait sync.WaitGroup
@@ -50,7 +49,6 @@ func faces(s *discordgo.Session, guildID, viewerID string, entries []entry) []ro
 	return rows
 }
 
-// member falls back to the bare account for someone who has left.
 func member(s *discordgo.Session, guildID, userID string) *discordgo.Member {
 	if found, err := s.State.Member(guildID, userID); err == nil {
 		m := *found

@@ -43,7 +43,6 @@ func (l *Link) pings(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	}
 }
 
-// What is already new counts as seen, so only later chapters ping.
 func (l *Link) subscribe(userID string, nsfw bool, send sender) (string, error) {
 	got, err := l.Hub.ask(userID, request{Kind: "fresh", NSFW: nsfw, Category: everything}, patience)
 	if err != nil {
