@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ type group struct{ Name, URL string }
 type release struct {
 	ID, SeriesID, Time     int64
 	Title, Volume, Chapter string
+	Date                   string
 	Groups                 []group
 	URL                    string
 }
@@ -32,6 +34,7 @@ type series struct {
 	Title, Type, Year, Cover, URL string
 	Genres                        []string
 	Rating                        float64
+	Art                           []byte
 }
 
 func (s series) adult() bool {
@@ -128,6 +131,7 @@ func (m *MU) Releases() ([]release, error) {
 				Title   string          `json:"title"`
 				Volume  json.RawMessage `json:"volume"`
 				Chapter json.RawMessage `json:"chapter"`
+				Date    string          `json:"release_date"`
 				Groups  []struct {
 					Name string `json:"name"`
 					URL  string `json:"url"`
@@ -150,7 +154,7 @@ func (m *MU) Releases() ([]release, error) {
 	var list []release
 	for _, item := range page.Results {
 		r := item.Record
-		found := release{ID: r.ID, SeriesID: item.Metadata.Series.ID, Time: r.Added.Timestamp, Title: r.Title, Volume: text(r.Volume), Chapter: text(r.Chapter), URL: item.Metadata.Series.URL}
+		found := release{ID: r.ID, SeriesID: item.Metadata.Series.ID, Time: r.Added.Timestamp, Title: r.Title, Date: r.Date, Volume: text(r.Volume), Chapter: text(r.Chapter), URL: item.Metadata.Series.URL}
 		for _, g := range r.Groups {
 			found.Groups = append(found.Groups, group{g.Name, g.URL})
 		}
@@ -172,6 +176,7 @@ func (m *MU) Series(id int64) (series, error) {
 		return series{}, err
 	}
 	found := j.series()
+	found.Art = m.art(found.Cover)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for key, old := range m.known {
@@ -181,6 +186,25 @@ func (m *MU) Series(id int64) (series, error) {
 	}
 	m.known[id] = remembered{found, time.Now().Add(keepSeries)}
 	return found, nil
+}
+
+func (m *MU) art(url string) []byte {
+	if url == "" {
+		return nil
+	}
+	res, err := m.client.Get(url)
+	if err != nil {
+		return nil
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil
+	}
+	shrunk, err := shrink(io.LimitReader(res.Body, 8<<20))
+	if err != nil {
+		log.Print(err)
+	}
+	return shrunk
 }
 
 func (m *MU) cached(id int64) (series, bool) {
