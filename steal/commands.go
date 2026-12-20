@@ -51,8 +51,7 @@ func OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		log.Print(err)
 		return
 	}
-	out := steal(s, i.GuildID, text, stickers)
-	if _, err := s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &out}); err != nil {
-		log.Print(err)
-	}
+	steal(s, i.Member.User.ID, jobs(s, i.GuildID, text, stickers), func(content string) (*discordgo.Message, error) {
+		return s.InteractionResponseEdit(i.Interaction, &discordgo.WebhookEdit{Content: &content})
+	})
 }

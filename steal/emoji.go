@@ -42,6 +42,6 @@ func addEmoji(s *discordgo.Session, guildID string, e emoji) error {
 	_, err = s.GuildEmojiCreate(guildID, &discordgo.EmojiParams{
 		Name:  e.name,
 		Image: "data:" + http.DetectContentType(data) + ";base64," + base64.StdEncoding.EncodeToString(data),
-	})
+	}, discordgo.WithRetryOnRatelimit(false))
 	return err
 }

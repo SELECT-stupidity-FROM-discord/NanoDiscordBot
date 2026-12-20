@@ -17,16 +17,17 @@ func OnReply(s *discordgo.Session, m *discordgo.MessageCreate) {
 	if ref == nil || m.GuildID == "" || m.Author.Bot || !wantsSteal(m.Content, s.State.User.ID) {
 		return
 	}
-	out := "You need the Manage Expressions permission to steal."
+	say := func(content string) (*discordgo.Message, error) {
+		return s.ChannelMessageSendReply(m.ChannelID, content, m.Reference())
+	}
 	perms, err := s.UserChannelPermissions(m.Author.ID, m.ChannelID)
 	if err != nil {
 		log.Print(err)
 		return
 	}
 	if perms&manage != 0 {
-		out = steal(s, m.GuildID, ref.Content, ref.StickerItems)
-	}
-	if _, err := s.ChannelMessageSendReply(m.ChannelID, out, m.Reference()); err != nil {
+		steal(s, m.Author.ID, jobs(s, m.GuildID, ref.Content, ref.StickerItems), say)
+	} else if _, err := say("You need the Manage Expressions permission to steal."); err != nil {
 		log.Print(err)
 	}
 }

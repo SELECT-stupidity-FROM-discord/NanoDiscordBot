@@ -57,6 +57,6 @@ func addSticker(s *discordgo.Session, guildID string, st *discordgo.StickerItem)
 		return err
 	}
 	endpoint := discordgo.EndpointGuildStickers(guildID)
-	_, err = s.RequestRaw("POST", endpoint, contentType, body, endpoint, 0)
+	_, err = s.RequestRaw("POST", endpoint, contentType, body, endpoint, 0, discordgo.WithRetryOnRatelimit(false))
 	return err
 }
