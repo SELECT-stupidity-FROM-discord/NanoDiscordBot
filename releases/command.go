@@ -1,6 +1,7 @@
 package releases
 
 import (
+	"bytes"
 	"fmt"
 	"log"
 	"strconv"
@@ -25,6 +26,7 @@ var Commands = []*discordgo.ApplicationCommand{
 			{Type: discordgo.ApplicationCommandOptionBoolean, Name: "off", Description: "Stop posting this kind of release"},
 		},
 	},
+	{Name: "releases-test", Description: "Preview how a release card looks"},
 	{
 		Name:        "subscribe",
 		Description: "Get a DM when a series gets a new release",
@@ -42,6 +44,8 @@ func (f *Feed) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreat
 			f.setup(s, i)
 		case "subscribe":
 			f.search(s, i)
+		case "releases-test":
+			f.preview(s, i)
 		}
 	case discordgo.InteractionMessageComponent:
 		if strings.HasPrefix(i.MessageComponentData().CustomID, "rel:") {
@@ -242,4 +246,44 @@ func (f *Feed) drop(userID string, id int64) []discordgo.MessageComponent {
 		return notice(failure, "Couldn't save that", "Try again in a moment.")
 	}
 	return notice(nano, "Unfollowed "+plain(info.Title), "You won't get DMs for it anymore.")
+}
+
+func (f *Feed) latest(list []release, open bool) (release, *series, bool) {
+	for n := len(list) - 1; n >= 0 && n >= len(list)-8; n-- {
+		info, err := f.mu.Series(list[n].SeriesID)
+		if err != nil {
+			log.Print(err)
+			continue
+		}
+		if !info.adult() || open {
+			return list[n], &info, true
+		}
+	}
+	return release{}, nil, false
+}
+
+func (f *Feed) preview(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if !later(s, i, discordgo.InteractionResponseDeferredChannelMessageWithSource) {
+		return
+	}
+	list, err := f.mu.Releases()
+	if err != nil {
+		log.Print(err)
+		show(s, i, notice(failure, "MangaUpdates isn't answering", "Try again in a minute."))
+		return
+	}
+	r, info, found := f.latest(list, nsfw(s, i.ChannelID))
+	if !found {
+		show(s, i, notice(failure, "No release to show", "Try again in a minute."))
+		return
+	}
+	body, jpg, err := alert(r, info, "Preview of the newest release, nothing was posted")
+	if err != nil {
+		log.Print(err)
+		show(s, i, notice(failure, "Couldn't draw that", "Try again in a moment."))
+		return
+	}
+	if err := v2.Publish(s, i.Interaction, body, []*discordgo.File{{Name: cardFile, ContentType: "image/jpeg", Reader: bytes.NewReader(jpg)}}); err != nil {
+		log.Print(err)
+	}
 }
