@@ -2,29 +2,19 @@ package catalogue
 
 import (
 	"bytes"
-	_ "embed"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
-	"strings"
 
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
 )
 
 var (
-	//go:embed fonts/IBMPlexSans-SemiBold.ttf
-	semiBoldFile []byte
-	//go:embed fonts/IBMPlexSans-Regular.ttf
-	regularFile []byte
-	//go:embed fonts/IBMPlexMono-Medium.ttf
-	monoFile []byte
-
-	semiBold, regular, mono = parse(semiBoldFile), parse(regularFile), parse(monoFile)
+	semiBold, regular, mono = canvas.SemiBold, canvas.Regular, canvas.Mono
 
 	ground  = ink(0x0d0c0b, 0xff)
 	surface = ink(0x1a1816, 0xff)
@@ -41,14 +31,6 @@ const (
 	spread           = 64
 )
 
-func parse(file []byte) *opentype.Font {
-	f, err := opentype.Parse(file)
-	if err != nil {
-		panic(err)
-	}
-	return f
-}
-
 func ink(rgb uint32, alpha uint8) *image.Uniform {
 	return image.NewUniform(color.NRGBA{uint8(rgb >> 16), uint8(rgb >> 8), uint8(rgb), alpha})
 }
@@ -61,7 +43,7 @@ func render(items []item) ([]byte, error) {
 	for first := 0; first < len(items); first += columns {
 		lines := 1
 		for i := first; i < min(first+columns, len(items)); i++ {
-			names[i] = clamp(title, items[i].Title, coverW, 2)
+			names[i] = canvas.Clamp(title, items[i].Title, coverW, 2)
 			lines = max(lines, len(names[i]))
 		}
 		tops = append(tops, bottom)
@@ -86,29 +68,11 @@ func render(items []item) ([]byte, error) {
 		if it.Note != "" {
 			note = it.Note
 		}
-		canvas.Write(img, muted, sub, at.X, y, 0, clamp(sub, note, coverW, 1)[0])
+		canvas.Write(img, muted, sub, at.X, y, 0, canvas.Clamp(sub, note, coverW, 1)[0])
 	}
 	var out bytes.Buffer
 	err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 90})
 	return out.Bytes(), err
-}
-
-func clamp(f font.Face, s string, width, limit int) []string {
-	if r := []rune(s); len(r) > 120 {
-		s = string(r[:120])
-	}
-	lines := canvas.Wrap(f, strings.Join(strings.Fields(s), " "), width)
-	if len(lines) == 0 {
-		return []string{""}
-	}
-	if len(lines) > limit {
-		last := []rune(lines[limit-1])
-		for len(last) > 0 && font.MeasureString(f, string(last)+"…").Ceil() > width {
-			last = last[:len(last)-1]
-		}
-		lines = append(lines[:limit-1], strings.TrimSpace(string(last))+"…")
-	}
-	return lines
 }
 
 func drawCover(img *image.RGBA, spot image.Rectangle, it item, title, label font.Face) {
@@ -117,7 +81,7 @@ func drawCover(img *image.RGBA, spot image.Rectangle, it item, title, label font
 	if art := decodeCover(it.Cover); art != nil {
 		xdraw.CatmullRom.Scale(card, card.Bounds(), art, art.Bounds(), xdraw.Src, nil)
 	} else {
-		lines := clamp(title, it.Title, coverW-32, 4)
+		lines := canvas.Clamp(title, it.Title, coverW-32, 4)
 		for i, line := range lines {
 			canvas.Write(card, text, title, 16, coverH-22-27*(len(lines)-1-i), 0, line)
 		}

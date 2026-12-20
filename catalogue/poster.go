@@ -11,23 +11,9 @@ import (
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/opentype"
-	"golang.org/x/image/font/sfnt"
 )
 
 const posterW, posterCover = 1200, 400
-
-func drawable(f *opentype.Font, s string) string {
-	var buf sfnt.Buffer
-	kept := strings.Map(func(r rune) rune {
-		if glyph, err := f.GlyphIndex(&buf, r); err != nil || glyph == 0 {
-			return -1
-		}
-		return r
-	}, s)
-	kept = strings.Join(strings.Fields(strings.ReplaceAll(kept, "()", "")), " ")
-	return strings.ReplaceAll(kept, " ,", ",")
-}
 
 func poster(got series, personal bool) ([]byte, error) {
 	title, body, tag := canvas.Face(semiBold, 58), canvas.Face(regular, 34), canvas.Face(regular, 28)
@@ -41,20 +27,20 @@ func poster(got series, personal bool) ([]byte, error) {
 	}
 	width := posterW - left - edge
 
-	names := clamp(title, drawable(semiBold, got.Title), width, 3)
+	names := canvas.Clamp(title, canvas.Drawable(semiBold, got.Title), width, 3)
 	var facts []string
 	for _, fact := range []string{got.Source, got.Status, got.Author} {
-		if fact = drawable(regular, fact); fact != "" {
+		if fact = canvas.Drawable(regular, fact); fact != "" {
 			facts = append(facts, fact)
 		}
 	}
-	about := clamp(body, strings.Join(facts, " · "), width, 2)
+	about := canvas.Clamp(body, strings.Join(facts, " · "), width, 2)
 
 	var tags []image.Rectangle
 	var words []string
 	x, rows := 0, 0
 	for _, genre := range got.Genres[:min(len(got.Genres), 8)] {
-		word := clamp(tag, drawable(regular, genre), width-36, 1)[0]
+		word := canvas.Clamp(tag, canvas.Drawable(regular, genre), width-36, 1)[0]
 		if word == "" {
 			continue
 		}
@@ -70,10 +56,10 @@ func poster(got series, personal bool) ([]byte, error) {
 	}
 
 	progress := []string{fmt.Sprintf("%d chapters", got.Chapters)}
-	if latest := drawable(regular, got.Latest); latest != "" {
+	if latest := canvas.Drawable(regular, got.Latest); latest != "" {
 		progress[0] += " · latest: " + latest
 	}
-	if at := drawable(regular, got.At); personal && at != "" {
+	if at := canvas.Drawable(regular, got.At); personal && at != "" {
 		line := "You're at " + at
 		if got.Unread > 0 {
 			line += fmt.Sprintf(" · %d new", got.Unread)
@@ -112,7 +98,7 @@ func poster(got series, personal bool) ([]byte, error) {
 			ink = accent
 		}
 		y := edge + inner - 10 - (len(progress)-1-n)*48
-		canvas.Write(img, ink, body, left, y, 0, clamp(body, line, width, 1)[0])
+		canvas.Write(img, ink, body, left, y, 0, canvas.Clamp(body, line, width, 1)[0])
 	}
 
 	var out bytes.Buffer

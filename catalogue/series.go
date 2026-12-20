@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
 	"github.com/bwmarrin/discordgo"
 )
 
@@ -77,7 +78,7 @@ func detail(header string, got series, personal bool, extra ...discordgo.Message
 	if err != nil {
 		log.Print(err)
 	}
-	if err == nil && drawable(semiBold, got.Title) == strings.Join(strings.Fields(got.Title), " ") {
+	if err == nil && canvas.Drawable(semiBold, got.Title) == strings.Join(strings.Fields(got.Title), " ") {
 		attach("series.jpg", drawing)
 	} else {
 		parts = append(parts, discordgo.TextDisplay{Content: words(got, personal)})

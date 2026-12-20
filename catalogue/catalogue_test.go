@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/canvas"
 	"github.com/bwmarrin/discordgo"
 	"github.com/gorilla/websocket"
 	_ "modernc.org/sqlite"
@@ -261,7 +262,7 @@ func TestPoster(t *testing.T) {
 			t.Fatal("cover cut short", drawing.Bounds())
 		}
 	}
-	if out := drawable(regular, got.Author); out != "Glononja, TLB" {
+	if out := canvas.Drawable(regular, got.Author); out != "Glononja, TLB" {
 		t.Fatalf("%q", out)
 	}
 	if raw, _ := json.Marshal(words(series{Title: "나 혼자만 레벨업"}, false)); !strings.Contains(string(raw), "나 혼자만") {

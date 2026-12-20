@@ -59,3 +59,33 @@ func Covers(f *opentype.Font, s string) bool {
 	}
 	return true
 }
+
+func Drawable(f *opentype.Font, s string) string {
+	var buf sfnt.Buffer
+	kept := strings.Map(func(r rune) rune {
+		if glyph, err := f.GlyphIndex(&buf, r); err != nil || glyph == 0 {
+			return -1
+		}
+		return r
+	}, s)
+	kept = strings.Join(strings.Fields(strings.ReplaceAll(kept, "()", "")), " ")
+	return strings.ReplaceAll(kept, " ,", ",")
+}
+
+func Clamp(f font.Face, s string, width, limit int) []string {
+	if r := []rune(s); len(r) > 120 {
+		s = string(r[:120])
+	}
+	lines := Wrap(f, strings.Join(strings.Fields(s), " "), width)
+	if len(lines) == 0 {
+		return []string{""}
+	}
+	if len(lines) > limit {
+		last := []rune(lines[limit-1])
+		for len(last) > 0 && font.MeasureString(f, string(last)+"…").Ceil() > width {
+			last = last[:len(last)-1]
+		}
+		lines = append(lines[:limit-1], strings.TrimSpace(string(last))+"…")
+	}
+	return lines
+}

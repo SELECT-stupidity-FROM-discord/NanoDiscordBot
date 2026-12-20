@@ -71,7 +71,7 @@ func chart(got tally) ([]byte, error) {
 		for row, c := range column.list {
 			y := top + 24 + row*rowH
 			value := fmt.Sprint(c.Count)
-			canvas.Write(img, text, body, x, y+28, 0, clamp(body, c.Name, columnW-80, 1)[0])
+			canvas.Write(img, text, body, x, y+28, 0, canvas.Clamp(body, c.Name, columnW-80, 1)[0])
 			canvas.Write(img, muted, small, x+columnW-font.MeasureString(small, value).Ceil(), y+28, 0, value)
 			draw.Draw(img, image.Rect(x, y+40, x+columnW, y+48), surface, image.Point{}, draw.Src)
 			draw.Draw(img, image.Rect(x, y+40, x+columnW*c.Count/most, y+48), accent, image.Point{}, draw.Src)
