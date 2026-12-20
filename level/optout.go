@@ -20,14 +20,26 @@ func panel(colour int, title, text string) []*discordgo.MessageEmbed {
 func (l *Levels) ask(s *discordgo.Session, i *discordgo.InteractionCreate) {
 	embed := panel(green, "Turning leveling on", "The bot will collect your user ID, the ID of each server you chat in, your message count, your XP and when you last earned XP. It does not store what you write.\nBy pressing **I agree** you accept this.")
 	button := discordgo.Button{Style: discordgo.SuccessButton, Label: "I agree", CustomID: choice + "on"}
-	if !i.ApplicationCommandData().Options[0].BoolValue() {
+	enabled := i.ApplicationCommandData().Options[0].BoolValue()
+	if !enabled {
 		embed = panel(danger, "Turning leveling off", "This deletes your XP, level and message count in every server. **We cannot recover them.**\nOnly your user ID is kept, so you aren't counted again.")
 		button = discordgo.Button{Style: discordgo.DangerButton, Label: "Delete my data", CustomID: choice + "off"}
 	}
-	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{Type: discordgo.InteractionResponseChannelMessageWithSource, Data: &discordgo.InteractionResponseData{
+	components := []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{button}}}
+	out, err := l.optedOut(i.Member.User.ID)
+	switch {
+	case err != nil:
+		log.Print(err)
+		embed, components = panel(danger, "Leveling", "❌ Something went wrong."), nil
+	case enabled && !out:
+		embed, components = panel(green, "Leveling", "Leveling is already on for you."), nil
+	case !enabled && out:
+		embed, components = panel(danger, "Leveling", "Leveling is already off for you."), nil
+	}
+	err = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{Type: discordgo.InteractionResponseChannelMessageWithSource, Data: &discordgo.InteractionResponseData{
 		Embeds:     embed,
 		Flags:      discordgo.MessageFlagsEphemeral,
-		Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{button}}},
+		Components: components,
 	}})
 	if err != nil {
 		log.Print(err)

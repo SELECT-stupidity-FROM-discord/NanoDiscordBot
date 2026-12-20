@@ -112,6 +112,14 @@ func TestHandlers(t *testing.T) {
 		}
 		return is
 	}
+	already := func(enabled, want string) {
+		was := out()
+		got := send(2, `{"name":"leveling","options":[{"name":"enabled","type":5,"value":`+enabled+`}]}`)
+		if !strings.Contains(got, want) || strings.Contains(got, "leveling:") || out() != was {
+			t.Fatalf("enabled %s: %s", enabled, got)
+		}
+	}
+	already("true", "already on")
 	for _, step := range []struct {
 		enabled, style, id string
 		before, after      bool
@@ -123,6 +131,9 @@ func TestHandlers(t *testing.T) {
 		got = send(3, `{"custom_id":"`+step.id+`","component_type":2}`)
 		if !strings.Contains(got, `"components":[]`) || out() != step.after {
 			t.Fatalf("pressing %s: %s", step.id, got)
+		}
+		if step.after {
+			already("false", "already off")
 		}
 	}
 	if got := send(3, `{"custom_id":"help:home","component_type":2}`); got != "" {
