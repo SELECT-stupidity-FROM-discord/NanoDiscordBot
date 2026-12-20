@@ -85,7 +85,7 @@ func (f *Feed) check(s *discordgo.Session) {
 	}
 }
 
-func (f *Feed) deliver(s *discordgo.Session, r release, channels map[string]string) bool {
+func (f *Feed) deliver(s *discordgo.Session, r release, channels []feed) bool {
 	followers, err := f.store.followers(r.SeriesID)
 	if err != nil {
 		log.Print(err)
@@ -104,11 +104,12 @@ func (f *Feed) deliver(s *discordgo.Session, r release, channels map[string]stri
 		log.Print(err)
 		return false
 	}
-	for _, channelID := range channels {
-		if info != nil && !info.adult() || nsfw(s, channelID) {
-			if err := send(s, channelID, body, jpg); err != nil {
-				log.Printf("releases: %s: %v", channelID, err)
-			}
+	for _, target := range channels {
+		if info == nil || info.adult() != target.adult {
+			continue
+		}
+		if err := send(s, target.channel, body, jpg); err != nil {
+			log.Printf("releases: %s: %v", target.channel, err)
 		}
 	}
 	for _, user := range followers {
