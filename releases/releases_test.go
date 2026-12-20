@@ -70,7 +70,10 @@ func TestWatchPostsOnlyNewReleases(t *testing.T) {
 		}
 		io.WriteString(w, `{"series_id":7,"title":"Lookism","type":"Manhwa","year":"2014","genres":[{"genre":"Action"}]}`)
 	})
-	if err := f.store.setChannel("g", "9"); err != nil {
+	if err := f.store.setChannel("g", false, "9"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.setChannel("g", true, "8"); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.follow("u1", 7); err != nil {
@@ -178,5 +181,56 @@ func TestShrinkKeepsCoverSmall(t *testing.T) {
 	got, _, err := image.DecodeConfig(bytes.NewReader(small))
 	if err != nil || got.Width != 2*artW || got.Height != 3*artW {
 		t.Fatal(got, err)
+	}
+}
+
+func TestAdultGoesOnlyToTheAdultFeed(t *testing.T) {
+	genre := "Smut"
+	ids := []int{1}
+	f := feedAt(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/releases/days") {
+			io.WriteString(w, feedJSON(ids...))
+			return
+		}
+		io.WriteString(w, `{"series_id":7,"title":"X","genres":[{"genre":"`+genre+`"}]}`)
+	})
+	f.store.setChannel("g", false, "9")
+	f.store.setChannel("g", true, "8")
+	var sent []string
+	s := session(&sent)
+	f.check(s)
+	ids = []int{1, 2}
+	f.check(s)
+	if got := strings.Join(sent, "\n"); !strings.Contains(got, "channels/8/messages") || strings.Contains(got, "channels/9/messages") {
+		t.Fatalf("adult must reach only channel 8: %v", sent)
+	}
+	genre = "Action"
+	f.mu.known = map[int64]remembered{}
+	ids = []int{1, 2, 3}
+	sent = nil
+	f.check(s)
+	if got := strings.Join(sent, "\n"); strings.Contains(got, "channels/8/messages") || !strings.Contains(got, "channels/9/messages") {
+		t.Fatalf("regular must reach only channel 9: %v", sent)
+	}
+}
+
+func TestOldChannelsMoveToTheRegularFeed(t *testing.T) {
+	db, err := sql.Open("sqlite", t.TempDir()+"/t.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE release_channels (guild_id TEXT PRIMARY KEY, channel_id TEXT NOT NULL); INSERT INTO release_channels VALUES ('g', '5')`); err != nil {
+		t.Fatal(err)
+	}
+	store, err := openStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.channels(); err != nil || len(got) != 1 || got[0] != (feed{"5", false}) {
+		t.Fatal(got, err)
+	}
+	if _, err := openStore(db); err != nil {
+		t.Fatal(err)
 	}
 }
