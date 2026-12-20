@@ -204,7 +204,7 @@ func (f *Feed) name(id int64) (series, bool) {
 
 func (f *Feed) follow(s *discordgo.Session, userID string, id int64) []discordgo.MessageComponent {
 	info, _ := f.name(id)
-	if err := dm(s, userID, notice(success, "You're following "+plain(info.Title), "I'll DM you here when a new chapter shows up.")); err != nil {
+	if err := dm(s, userID, notice(success, "You're following "+plain(info.Title), "I'll DM you here when a new chapter shows up."), nil); err != nil {
 		log.Printf("releases: dm %s: %v", userID, err)
 		return box(failure, line("## I couldn't DM you"), line("Open your DMs for this server (Server settings → Privacy → Direct messages), then press Try again. You're not following "+plain(info.Title)+" yet."), buttons(button(discordgo.PrimaryButton, "Try again", fmt.Sprintf("rel:follow:%d", id))))
 	}

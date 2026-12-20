@@ -99,9 +99,14 @@ func (f *Feed) deliver(s *discordgo.Session, r release, channels map[string]stri
 	} else {
 		info = &found
 	}
+	body, jpg, err := alert(r, info, "")
+	if err != nil {
+		log.Print(err)
+		return false
+	}
 	for _, channelID := range channels {
 		if info != nil && !info.adult() || nsfw(s, channelID) {
-			if err := send(s, channelID, alert(r, info, "")); err != nil {
+			if err := send(s, channelID, body, jpg); err != nil {
 				log.Printf("releases: %s: %v", channelID, err)
 			}
 		}
@@ -113,7 +118,11 @@ func (f *Feed) deliver(s *discordgo.Session, r release, channels map[string]stri
 			}
 			continue
 		}
-		if err := dm(s, user, alert(r, info, "you follow this series", unfollow(r.SeriesID))); err != nil {
+		body, jpg, err := alert(r, info, "You follow this series", unfollow(r.SeriesID))
+		if err == nil {
+			err = dm(s, user, body, jpg)
+		}
+		if err != nil {
 			log.Printf("releases: dm %s: %v", user, err)
 		}
 	}

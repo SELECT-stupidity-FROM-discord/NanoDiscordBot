@@ -1,12 +1,16 @@
 package releases
 
 import (
+	"bytes"
 	"fmt"
+	"image"
 	"strings"
 	"unicode"
 
 	"github.com/bwmarrin/discordgo"
 )
+
+const cardFile = "release.jpg"
 
 const (
 	nano    = 0xff4a2b
@@ -85,42 +89,45 @@ func details(info *series) string {
 	return strings.Join(parts, " · ")
 }
 
-func alert(r release, info *series, note string, extra ...discordgo.MessageComponent) []discordgo.MessageComponent {
-	cover := ""
-	if info != nil {
-		cover = info.Cover
+func alert(r release, info *series, note string, extra ...discordgo.MessageComponent) ([]discordgo.MessageComponent, []byte, error) {
+	var art image.Image
+	if info != nil && len(info.Art) > 0 {
+		art, _, _ = image.Decode(bytes.NewReader(info.Art))
 	}
-	small := details(info)
+	jpg, err := card(r, info, art)
+	if err != nil {
+		return nil, nil, err
+	}
+	alt := plainTitle(r, info) + " " + chapter(r)
+	parts := []discordgo.MessageComponent{discordgo.MediaGallery{Items: []discordgo.MediaGalleryItem{{Media: discordgo.UnfurledMediaItem{URL: "attachment://" + cardFile}, Description: &alt}}}}
 	if note != "" {
-		small = strings.TrimPrefix(small+" · "+note, " · ")
+		parts = append(parts, line("-# "+note))
 	}
-	body := fmt.Sprintf("**%s** · %s", chapter(r), credit(r.Groups))
-	if small != "" {
-		body += "\n-# " + small
-	}
-	row := []discordgo.MessageComponent{}
+	var row []discordgo.MessageComponent
 	if r.URL != "" {
 		row = append(row, discordgo.Button{Style: discordgo.LinkButton, Label: "Open on MangaUpdates", URL: r.URL})
 	}
-	row = append(row, extra...)
-	parts := beside(cover, r.Title, fmt.Sprintf("-# New chapter · <t:%d:R>", r.Time), "## "+plain(r.Title), body)
-	if len(row) > 0 {
+	if row = append(row, extra...); len(row) > 0 {
 		parts = append(parts, buttons(row...))
 	}
-	return box(nano, parts...)
+	return box(nano, parts...), jpg, nil
 }
 
-func send(s *discordgo.Session, channelID string, body []discordgo.MessageComponent) error {
-	_, err := s.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{Flags: discordgo.MessageFlagsIsComponentsV2, Components: body, AllowedMentions: &discordgo.MessageAllowedMentions{}})
+func send(s *discordgo.Session, channelID string, body []discordgo.MessageComponent, jpg []byte) error {
+	msg := &discordgo.MessageSend{Flags: discordgo.MessageFlagsIsComponentsV2, Components: body, AllowedMentions: &discordgo.MessageAllowedMentions{}}
+	if jpg != nil {
+		msg.Files = []*discordgo.File{{Name: cardFile, ContentType: "image/jpeg", Reader: bytes.NewReader(jpg)}}
+	}
+	_, err := s.ChannelMessageSendComplex(channelID, msg)
 	return err
 }
 
-func dm(s *discordgo.Session, userID string, body []discordgo.MessageComponent) error {
+func dm(s *discordgo.Session, userID string, body []discordgo.MessageComponent, jpg []byte) error {
 	channel, err := s.UserChannelCreate(userID)
 	if err != nil {
 		return err
 	}
-	return send(s, channel.ID, body)
+	return send(s, channel.ID, body, jpg)
 }
 
 func unfollow(seriesID int64) discordgo.Button {
