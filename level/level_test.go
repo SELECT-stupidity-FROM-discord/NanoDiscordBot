@@ -71,6 +71,32 @@ func TestTop(t *testing.T) {
 	}
 }
 
+func TestOptOut(t *testing.T) {
+	l := open(t)
+	start := time.Unix(1000, 0)
+	l.award("g", "u", 600, start)
+	l.award("h", "u", 600, start)
+	l.award("g", "other", 20, start)
+	if _, err := l.opt("u", false); err != nil {
+		t.Fatal(err)
+	}
+	l.award("g", "u", 600, start.Add(time.Hour))
+	var left int
+	if err := l.db.QueryRow(`SELECT COUNT(*) FROM levels WHERE user_id = 'u'`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("%d rows left, %v", left, err)
+	}
+	if got, err := l.top("g"); err != nil || len(got) != 1 {
+		t.Fatalf("others must stay: %v, %v", got, err)
+	}
+	if _, err := l.opt("u", true); err != nil {
+		t.Fatal(err)
+	}
+	l.award("g", "u", 20, start.Add(2*time.Hour))
+	if got, err := l.stats("g", "u"); err != nil || got.total != 20 || got.messages != 1 {
+		t.Fatalf("back in from zero: %+v, %v", got, err)
+	}
+}
+
 func TestShort(t *testing.T) {
 	for n, want := range map[int]string{2184: "2,184", 100_000: "100K", 999_999: "999.9K", 1_000_000: "1M", 12_345_678: "12.3M"} {
 		if got := short(n); got != want {

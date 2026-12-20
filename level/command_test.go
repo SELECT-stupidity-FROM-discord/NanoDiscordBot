@@ -82,6 +82,9 @@ func TestHandlers(t *testing.T) {
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"8"}],"resolved":{"users":{"8":{"id":"8","username":"gone"}}}}`, "rank.png"},
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"9"}],"resolved":{"users":{"9":{"id":"9","bot":true}},"members":{"9":{}}}}`, "Bots don't earn XP."},
 		{`{"name":"leaderboard"}`, "leaderboard.png"},
+		{`{"name":"leveling","options":[{"name":"enabled","type":5,"value":false}]}`, "are deleted"},
+		{`{"name":"rank"}`, "has opted out"},
+		{`{"name":"leveling","options":[{"name":"enabled","type":5,"value":true}]}`, "Leveling is on"},
 		{`{"name":"level-channel","options":[{"name":"channel","type":7,"value":"2"}]}`, `posted in \u003c#2\u003e`},
 		{`{"name":"level-channel","options":[{"name":"off","type":5,"value":true}]}`, "wherever they happen"},
 	} {

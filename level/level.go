@@ -26,7 +26,8 @@ type Levels struct {
 }
 
 func New(db *sql.DB) (*Levels, error) {
-	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS levels (guild_id TEXT, user_id TEXT, xp INTEGER NOT NULL, messages INTEGER NOT NULL, counted INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id))`)
+	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS levels (guild_id TEXT, user_id TEXT, xp INTEGER NOT NULL, messages INTEGER NOT NULL, counted INTEGER NOT NULL, PRIMARY KEY (guild_id, user_id));
+		CREATE TABLE IF NOT EXISTS optouts (user_id TEXT PRIMARY KEY)`)
 	return &Levels{db: db}, err
 }
 
@@ -71,9 +72,9 @@ func (l *Levels) announce(s *discordgo.Session, guildID, from string, card image
 // award counts a message and returns the level it reached, or 0.
 func (l *Levels) award(guildID, userID string, gain int, now time.Time) (int, error) {
 	var xp int
-	err := l.db.QueryRow(`INSERT INTO levels VALUES (?, ?, ?, 1, ?)
+	err := l.db.QueryRow(`INSERT INTO levels SELECT ?, ?, ?, 1, ? WHERE NOT EXISTS (SELECT 1 FROM optouts WHERE user_id = ?)
 		ON CONFLICT DO UPDATE SET xp = xp + excluded.xp, messages = messages + 1, counted = excluded.counted WHERE excluded.counted - counted >= ?
-		RETURNING xp`, guildID, userID, gain, now.Unix(), int(cooldown.Seconds())).Scan(&xp)
+		RETURNING xp`, guildID, userID, gain, now.Unix(), userID, int(cooldown.Seconds())).Scan(&xp)
 	if errors.Is(err, sql.ErrNoRows) {
 		_, err = l.db.Exec(`UPDATE levels SET messages = messages + 1 WHERE guild_id = ? AND user_id = ?`, guildID, userID)
 		return 0, err

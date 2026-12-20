@@ -25,6 +25,16 @@ var Commands = []*discordgo.ApplicationCommand{{
 	Description: "See who has the most XP",
 	Contexts:    guildOnly,
 }, {
+	Name:        "leveling",
+	Description: "Turn XP on or off for yourself",
+	Contexts:    guildOnly,
+	Options: []*discordgo.ApplicationCommandOption{{
+		Type:        discordgo.ApplicationCommandOptionBoolean,
+		Name:        "enabled",
+		Description: "False deletes your XP in every server, for good",
+		Required:    true,
+	}},
+}, {
 	Name:                     "level-channel",
 	Description:              "Choose where level-ups are posted",
 	DefaultMemberPermissions: &manageServer,
@@ -46,11 +56,11 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 		return
 	}
 	name := i.ApplicationCommandData().Name
-	if name != "rank" && name != "leaderboard" && name != "level-channel" {
+	if name != "rank" && name != "leaderboard" && name != "level-channel" && name != "leveling" {
 		return
 	}
 	response := &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
-	if name == "level-channel" {
+	if name == "level-channel" || name == "leveling" {
 		response.Data = &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral}
 	}
 	err := s.InteractionRespond(i.Interaction, response)
@@ -60,7 +70,9 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 	}
 	var file *discordgo.File
 	var reply string
-	if name == "level-channel" {
+	if name == "leveling" {
+		reply, err = l.opt(i.Member.User.ID, i.ApplicationCommandData().Options[0].BoolValue())
+	} else if name == "level-channel" {
 		reply, err = l.choose(s, i)
 	} else if name == "leaderboard" {
 		file, err = l.leaderboard(s, i.GuildID, i.Member.User.ID)
@@ -68,9 +80,15 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 	} else if member := target(i); member.User.Bot {
 		reply = "Bots don't earn XP."
 	} else {
-		file, err = l.rank(i.GuildID, member)
+		var out bool
+		if out, err = l.optedOut(member.User.ID); out {
+			reply = "<@" + member.User.ID + "> has opted out of leveling."
+		} else if err == nil {
+			file, err = l.rank(i.GuildID, member)
+		}
 	}
-	edit := &discordgo.WebhookEdit{}
+	// Naming someone must not ping them.
+	edit := &discordgo.WebhookEdit{AllowedMentions: &discordgo.MessageAllowedMentions{}}
 	switch {
 	case err != nil:
 		log.Print(err)
