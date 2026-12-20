@@ -11,9 +11,17 @@ type Store struct{ db *sql.DB }
 
 func openStore(db *sql.DB) (*Store, error) {
 	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS follows (user_id TEXT, series_id INTEGER, PRIMARY KEY (user_id, series_id));
-		CREATE TABLE IF NOT EXISTS release_channels (guild_id TEXT PRIMARY KEY, channel_id TEXT NOT NULL);
+		CREATE TABLE IF NOT EXISTS release_feeds (guild_id TEXT, adult INTEGER, channel_id TEXT NOT NULL, PRIMARY KEY (guild_id, adult));
 		CREATE TABLE IF NOT EXISTS release_cursor (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL);
 		CREATE TABLE IF NOT EXISTS notified (user_id TEXT, series_id INTEGER, chapter TEXT, at INTEGER NOT NULL, PRIMARY KEY (user_id, series_id, chapter))`)
+	if err != nil {
+		return nil, err
+	}
+	var old int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'release_channels'`).Scan(&old); err != nil || old == 0 {
+		return &Store{db}, err
+	}
+	_, err = db.Exec(`INSERT OR IGNORE INTO release_feeds SELECT guild_id, 0, channel_id FROM release_channels; DROP TABLE release_channels`)
 	return &Store{db}, err
 }
 
@@ -44,28 +52,33 @@ func (s *Store) followers(seriesID int64) ([]string, error) {
 	return users, rows.Err()
 }
 
-func (s *Store) setChannel(guildID, channelID string) error {
+func (s *Store) setChannel(guildID string, adult bool, channelID string) error {
 	if channelID == "" {
-		_, err := s.db.Exec(`DELETE FROM release_channels WHERE guild_id = ?`, guildID)
+		_, err := s.db.Exec(`DELETE FROM release_feeds WHERE guild_id = ? AND adult = ?`, guildID, adult)
 		return err
 	}
-	_, err := s.db.Exec(`INSERT OR REPLACE INTO release_channels VALUES (?, ?)`, guildID, channelID)
+	_, err := s.db.Exec(`INSERT OR REPLACE INTO release_feeds VALUES (?, ?, ?)`, guildID, adult, channelID)
 	return err
 }
 
-func (s *Store) channels() (map[string]string, error) {
-	rows, err := s.db.Query(`SELECT guild_id, channel_id FROM release_channels`)
+type feed struct {
+	channel string
+	adult   bool
+}
+
+func (s *Store) channels() ([]feed, error) {
+	rows, err := s.db.Query(`SELECT channel_id, adult FROM release_feeds`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	found := map[string]string{}
+	var found []feed
 	for rows.Next() {
-		var guild, channel string
-		if err := rows.Scan(&guild, &channel); err != nil {
+		var f feed
+		if err := rows.Scan(&f.channel, &f.adult); err != nil {
 			return nil, err
 		}
-		found[guild] = channel
+		found = append(found, f)
 	}
 	return found, rows.Err()
 }
