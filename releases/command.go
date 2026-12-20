@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -249,14 +250,21 @@ func (f *Feed) drop(userID string, id int64) []discordgo.MessageComponent {
 }
 
 func (f *Feed) latest(list []release, open bool) (release, *series, bool) {
-	for n := len(list) - 1; n >= 0 && n >= len(list)-8; n-- {
-		info, err := f.mu.Series(list[n].SeriesID)
+	list = slices.Clone(list)
+	slices.SortFunc(list, func(a, b release) int {
+		if a.Time != b.Time {
+			return int(b.Time - a.Time)
+		}
+		return a.Pos - b.Pos
+	})
+	for _, r := range list[:min(len(list), 8)] {
+		info, err := f.mu.Series(r.SeriesID)
 		if err != nil {
 			log.Print(err)
 			continue
 		}
 		if !info.adult() || open {
-			return list[n], &info, true
+			return r, &info, true
 		}
 	}
 	return release{}, nil, false

@@ -23,6 +23,7 @@ type group struct{ Name, URL string }
 
 type release struct {
 	ID, SeriesID, Time     int64
+	Pos                    int
 	Title, Volume, Chapter string
 	Date                   string
 	Groups                 []group
@@ -152,9 +153,9 @@ func (m *MU) Releases() ([]release, error) {
 		return nil, err
 	}
 	var list []release
-	for _, item := range page.Results {
+	for pos, item := range page.Results {
 		r := item.Record
-		found := release{ID: r.ID, SeriesID: item.Metadata.Series.ID, Time: r.Added.Timestamp, Title: r.Title, Date: r.Date, Volume: text(r.Volume), Chapter: text(r.Chapter), URL: item.Metadata.Series.URL}
+		found := release{ID: r.ID, Pos: pos, SeriesID: item.Metadata.Series.ID, Time: r.Added.Timestamp, Title: r.Title, Date: r.Date, Volume: text(r.Volume), Chapter: text(r.Chapter), URL: item.Metadata.Series.URL}
 		for _, g := range r.Groups {
 			found.Groups = append(found.Groups, group{g.Name, g.URL})
 		}

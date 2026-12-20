@@ -243,11 +243,11 @@ func TestPreviewSkipsAdultOutsideNSFW(t *testing.T) {
 		}
 		io.WriteString(w, `{"title":"X","genres":[{"genre":"`+genre+`"}]}`)
 	})
-	list := []release{{ID: 1, SeriesID: 1}, {ID: 2, SeriesID: 2}}
+	list := []release{{ID: 1, SeriesID: 1, Time: 5, Pos: 1}, {ID: 2, SeriesID: 2, Time: 5, Pos: 0}, {ID: 3, SeriesID: 1, Time: 4, Pos: 2}}
 	if r, _, ok := f.latest(list, false); !ok || r.ID != 1 {
 		t.Fatal(r, ok)
 	}
 	if r, _, ok := f.latest(list, true); !ok || r.ID != 2 {
-		t.Fatal(r, ok)
+		t.Fatal("same second: the one the API lists first", r, ok)
 	}
 }
