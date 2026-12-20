@@ -14,6 +14,7 @@ import (
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/github"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/help"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/level"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/releases"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/updates"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/welcome"
@@ -47,6 +48,11 @@ func main() {
 	levels.Get, levels.Set = levelUps.Get, levelUps.Set
 	s.AddHandler(levels.OnMessage)
 	s.AddHandler(levels.OnInteraction)
+	feed, err := releases.New(channels.DB())
+	if err != nil {
+		log.Fatal(err)
+	}
+	s.AddHandler(feed.OnInteraction)
 
 	app, err := s.Application("@me")
 	if err != nil {
@@ -82,6 +88,7 @@ func main() {
 	commands := append(steal.Commands, updates.Command, welcome.Command, welcome.TestCommand, help.Command)
 	commands = append(commands, level.Commands...)
 	commands = append(commands, catalogue.Commands...)
+	commands = append(commands, releases.Commands...)
 	for _, command := range commands {
 		if command.IntegrationTypes == nil {
 			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}
@@ -107,6 +114,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go link.Watch(ctx, s)
+	go feed.Watch(ctx, s)
 	done := make(chan struct{})
 	context.AfterFunc(ctx, func() {
 		timeout, cancel := context.WithTimeout(context.Background(), 8*time.Second)
