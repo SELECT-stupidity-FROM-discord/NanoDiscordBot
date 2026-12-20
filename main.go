@@ -87,13 +87,9 @@ func main() {
 			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}
 		}
 	}
-	registered, err := s.ApplicationCommandBulkOverwrite(s.State.User.ID, "", commands)
+	ids, err := register(s, channels.DB(), app.ID, commands)
 	if err != nil {
 		log.Fatal(err)
-	}
-	ids := map[string]string{}
-	for _, command := range registered {
-		ids[command.Name] = command.ID
 	}
 	icon, err := help.Icon(s, s.State.User.ID)
 	if err != nil {
