@@ -13,22 +13,26 @@ import (
 var quiet = 10 * time.Second
 
 type job struct {
-	kind, name, endpoint string
-	add                  func() error
+	kind, slot, name, endpoint string
+	add                        func() error
 }
 
 func jobs(s *discordgo.Session, guildID, text string, stickers []*discordgo.StickerItem) []job {
 	var queue []job
 	for _, e := range parseEmojis(text) {
-		queue = append(queue, job{"emoji", e.name, discordgo.EndpointGuildEmojis(guildID), func() error { return addEmoji(s, guildID, e) }})
+		slot := "emoji"
+		if strings.HasSuffix(e.url, ".gif") {
+			slot = "animated emoji"
+		}
+		queue = append(queue, job{"emoji", slot, e.name, discordgo.EndpointGuildEmojis(guildID), func() error { return addEmoji(s, guildID, e) }})
 	}
 	for _, st := range stickers {
-		queue = append(queue, job{"sticker", st.Name, discordgo.EndpointGuildStickers(guildID), func() error { return addSticker(s, guildID, st) }})
+		queue = append(queue, job{"sticker", "sticker", st.Name, discordgo.EndpointGuildStickers(guildID), func() error { return addSticker(s, guildID, st) }})
 	}
 	return queue
 }
 
-func steal(s *discordgo.Session, userID string, queue []job, say func(string) (*discordgo.Message, error)) {
+func steal(s *discordgo.Session, userID string, queue []job, free map[string]int, say func(string) (*discordgo.Message, error)) {
 	var lines []string
 	var notice *discordgo.Message
 	show := func(content string) {
@@ -42,21 +46,31 @@ func steal(s *discordgo.Session, userID string, queue []job, say func(string) (*
 			log.Print(err)
 		}
 	}
-	added := 0
+	added, left := 0, 0
+	skipped := map[string][]string{}
 	for done := 0; done < len(queue); {
 		next := queue[done]
+		if free != nil && free[next.slot] <= 0 {
+			skipped[next.slot] = append(skipped[next.slot], next.name)
+			left++
+			done++
+			continue
+		}
 		wait, err := try(s, next)
 		if wait == 0 {
 			lines = append(lines, report(next.kind, next.name, err))
 			if err == nil {
 				added++
+				if free != nil {
+					free[next.slot]--
+				}
 			}
 			done++
 			continue
 		}
 		if wait > quiet {
-			status := fmt.Sprintf("⏳ Discord is rate limiting uploads. %d still to go, resuming <t:%d:R>. I'll reply here when they're done.", len(queue)-done, time.Now().Add(wait).Unix())
-			show(clip(append([]string{status}, lines...)))
+			status := fmt.Sprintf("⏳ Discord is rate limiting uploads. %d still to go, resuming <t:%d:R>. I'll reply here when they're done.", fitting(queue[done:], free), time.Now().Add(wait).Unix())
+			show(clip(append(append([]string{status}, ignored(skipped)...), lines...)))
 		}
 		time.Sleep(wait)
 	}
@@ -64,12 +78,16 @@ func steal(s *discordgo.Session, userID string, queue []job, say func(string) (*
 		lines = []string{"Nothing to steal: no custom emoji or sticker found."}
 	}
 	waited := notice != nil
-	show(clip(lines))
+	show(clip(append(ignored(skipped), lines...)))
 	if !waited || notice == nil {
 		return
 	}
+	summary := fmt.Sprintf("<@%s> your uploads have been processed: %d of %d added.", userID, added, len(queue))
+	if left > 0 {
+		summary += fmt.Sprintf(" %d ignored, no free slots.", left)
+	}
 	_, err := s.ChannelMessageSendComplex(notice.ChannelID, &discordgo.MessageSend{
-		Content:         fmt.Sprintf("<@%s> your uploads have been processed: %d of %d added.", userID, added, len(queue)),
+		Content:         summary,
 		Reference:       notice.Reference(),
 		AllowedMentions: &discordgo.MessageAllowedMentions{Users: []string{userID}},
 	})

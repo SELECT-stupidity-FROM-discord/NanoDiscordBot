@@ -26,7 +26,7 @@ func OnReply(s *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 	if perms&manage != 0 {
-		steal(s, m.Author.ID, jobs(s, m.GuildID, ref.Content, ref.StickerItems), say)
+		steal(s, m.Author.ID, jobs(s, m.GuildID, ref.Content, ref.StickerItems), room(s, m.GuildID), say)
 	} else if _, err := say("You need the Manage Expressions permission to steal."); err != nil {
 		log.Print(err)
 	}

@@ -71,7 +71,7 @@ func TestQueue(t *testing.T) {
 
 		start := time.Now()
 		queue := jobs(s, "1", "<:one:123456789012345678> <:two:223456789012345678>", nil)
-		steal(s, "7", queue, func(content string) (*discordgo.Message, error) {
+		steal(s, "7", queue, nil, func(content string) (*discordgo.Message, error) {
 			said = append(said, content)
 			return &discordgo.Message{ID: "5", ChannelID: "2"}, nil
 		})
