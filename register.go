@@ -1,70 +1,85 @@
 package main
 
 import (
-	"crypto/sha256"
-	"database/sql"
 	"encoding/json"
-	"fmt"
 	"log"
+	"slices"
 
 	"github.com/bwmarrin/discordgo"
 )
 
-func register(s *discordgo.Session, db *sql.DB, appID string, commands []*discordgo.ApplicationCommand) (map[string]string, error) {
-	data, err := json.Marshal(commands)
+func register(s *discordgo.Session, appID string, commands []*discordgo.ApplicationCommand) (map[string]string, error) {
+	live, err := s.ApplicationCommands(appID, "")
 	if err != nil {
 		return nil, err
 	}
-	sum := fmt.Sprintf("%x", sha256.Sum256(append(data, appID...)))
-	ids, err := saved(db)
-	if err != nil || ids[""] == sum {
-		return ids, err
-	}
-	registered, err := s.ApplicationCommandBulkOverwrite(appID, "", commands)
-	if err != nil {
-		return nil, err
-	}
-	log.Printf("registered %d commands", len(registered))
-	ids = map[string]string{"": sum}
-	for _, command := range registered {
-		ids[command.Name] = command.ID
-	}
-	return ids, save(db, ids)
-}
-
-func saved(db *sql.DB) (map[string]string, error) {
-	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS commands (name TEXT PRIMARY KEY, id TEXT NOT NULL)`); err != nil {
-		return nil, err
-	}
-	rows, err := db.Query(`SELECT name, id FROM commands`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	ids := map[string]string{}
-	for rows.Next() {
-		var name, id string
-		if err := rows.Scan(&name, &id); err != nil {
+	if names := changed(commands, live); len(names) > 0 || len(commands) != len(live) {
+		if live, err = s.ApplicationCommandBulkOverwrite(appID, "", commands); err != nil {
 			return nil, err
 		}
-		ids[name] = id
+		log.Printf("registered %d commands, new or changed: %v", len(live), names)
 	}
-	return ids, rows.Err()
+	ids := map[string]string{}
+	for _, command := range live {
+		ids[command.Name] = command.ID
+	}
+	return ids, nil
 }
 
-func save(db *sql.DB, ids map[string]string) error {
-	tx, err := db.Begin()
-	if err != nil {
-		return err
+func changed(commands, live []*discordgo.ApplicationCommand) (names []string) {
+	known := map[string]bool{}
+	for _, command := range live {
+		known[shape(*command)] = true
 	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM commands`); err != nil {
-		return err
-	}
-	for name, id := range ids {
-		if _, err := tx.Exec(`INSERT INTO commands VALUES (?, ?)`, name, id); err != nil {
-			return err
+	for _, command := range commands {
+		if !known[shape(*command)] {
+			names = append(names, command.Name)
 		}
 	}
-	return tx.Commit()
+	return names
+}
+
+func shape(c discordgo.ApplicationCommand) string {
+	c.ID, c.ApplicationID, c.GuildID, c.Version = "", "", "", ""
+	c.DefaultPermission, c.DMPermission = nil, nil
+	if c.Type == 0 {
+		c.Type = discordgo.ChatApplicationCommand
+	}
+	data, err := json.Marshal(c)
+	if err != nil {
+		log.Print(err)
+	}
+	var fields any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		log.Print(err)
+	}
+	data, err = json.Marshal(prune(fields))
+	if err != nil {
+		log.Print(err)
+	}
+	return string(data)
+}
+
+func prune(value any) any {
+	switch v := value.(type) {
+	case map[string]any:
+		for key, field := range v {
+			if field = prune(field); field == nil || field == false || field == "" {
+				delete(v, key)
+			} else {
+				v[key] = field
+			}
+		}
+	case []any:
+		if len(v) == 0 {
+			return nil
+		}
+		for i := range v {
+			v[i] = prune(v[i])
+		}
+		if _, numbers := v[0].(float64); numbers {
+			slices.SortFunc(v, func(a, b any) int { return int(a.(float64) - b.(float64)) })
+		}
+	}
+	return value
 }

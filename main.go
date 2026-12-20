@@ -87,7 +87,7 @@ func main() {
 			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}
 		}
 	}
-	ids, err := register(s, channels.DB(), app.ID, commands)
+	ids, err := register(s, app.ID, commands)
 	if err != nil {
 		log.Fatal(err)
 	}
