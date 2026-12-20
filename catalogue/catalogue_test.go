@@ -126,8 +126,13 @@ func TestStopKeepsThePicture(t *testing.T) {
 	}
 }
 
+type flagged struct {
+	discordgo.WebhookEdit
+	Flags discordgo.MessageFlags `json:"flags"`
+}
+
 func TestCard(t *testing.T) {
-	raw, err := json.Marshal(edit{WebhookEdit: discordgo.WebhookEdit{Components: &[]discordgo.MessageComponent{card("Sora", shelf{"42", false, everything, "99", ""}, reply{Total: 21, Page: 1, Pages: 3, Category: "Reading"})[0]}}, Flags: discordgo.MessageFlagsIsComponentsV2})
+	raw, err := json.Marshal(flagged{WebhookEdit: discordgo.WebhookEdit{Components: &[]discordgo.MessageComponent{card("Sora", shelf{"42", false, everything, "99", ""}, reply{Total: 21, Page: 1, Pages: 3, Category: "Reading"})[0]}}, Flags: discordgo.MessageFlagsIsComponentsV2})
 	if err != nil {
 		t.Fatal(err)
 	}
