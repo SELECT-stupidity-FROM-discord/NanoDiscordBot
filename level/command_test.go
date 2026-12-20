@@ -2,6 +2,7 @@ package level
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -81,9 +82,6 @@ func TestHandlers(t *testing.T) {
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"8"}],"resolved":{"users":{"8":{"id":"8","username":"gone"}}}}`, "rank.png"},
 		{`{"name":"rank","options":[{"name":"user","type":6,"value":"9"}],"resolved":{"users":{"9":{"id":"9","bot":true}},"members":{"9":{}}}}`, "Bots don't earn XP."},
 		{`{"name":"leaderboard"}`, "leaderboard.png"},
-		{`{"name":"leveling","options":[{"name":"enabled","type":5,"value":false}]}`, "are deleted"},
-		{`{"name":"rank"}`, "has opted out"},
-		{`{"name":"leveling","options":[{"name":"enabled","type":5,"value":true}]}`, "Leveling is on"},
 		{`{"name":"level-channel","options":[{"name":"channel","type":7,"value":"2"}]}`, `posted in \u003c#2\u003e`},
 		{`{"name":"level-channel","options":[{"name":"off","type":5,"value":true}]}`, "wherever they happen"},
 	} {
@@ -96,5 +94,38 @@ func TestHandlers(t *testing.T) {
 		if len(sent) != 2 || !strings.Contains(sent[1], test.want) {
 			t.Fatalf("%s: sent %d, %.300v", test.data, len(sent), sent)
 		}
+	}
+
+	send := func(kind int, data string) string {
+		sent = nil
+		var i discordgo.InteractionCreate
+		if err := json.Unmarshal([]byte(fmt.Sprintf(`{"id":"3","token":"t","application_id":"4","type":%d,"guild_id":"1","member":{"user":{"id":"7","username":"sora"}},"data":%s}`, kind, data)), &i); err != nil {
+			t.Fatal(err)
+		}
+		l.OnInteraction(s, &i)
+		return strings.Join(sent, "\n")
+	}
+	out := func() bool {
+		is, err := l.optedOut("7")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return is
+	}
+	for _, step := range []struct {
+		enabled, style, id string
+		before, after      bool
+	}{{"false", `"style":4`, "leveling:off", false, true}, {"true", `"style":3`, "leveling:on", true, false}} {
+		got := send(2, `{"name":"leveling","options":[{"name":"enabled","type":5,"value":`+step.enabled+`}]}`)
+		if !strings.Contains(got, step.style) || !strings.Contains(got, step.id) || !strings.Contains(got, `"flags":64`) || !strings.Contains(got, `"embeds":[{`) || out() != step.before {
+			t.Fatalf("asking changed something or looks wrong: %s", got)
+		}
+		got = send(3, `{"custom_id":"`+step.id+`","component_type":2}`)
+		if !strings.Contains(got, `"components":[]`) || out() != step.after {
+			t.Fatalf("pressing %s: %s", step.id, got)
+		}
+	}
+	if got := send(3, `{"custom_id":"help:home","component_type":2}`); got != "" {
+		t.Fatalf("answered another feature's button: %s", got)
 	}
 }

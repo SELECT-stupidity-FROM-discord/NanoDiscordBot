@@ -31,7 +31,7 @@ var Commands = []*discordgo.ApplicationCommand{{
 	Options: []*discordgo.ApplicationCommandOption{{
 		Type:        discordgo.ApplicationCommandOptionBoolean,
 		Name:        "enabled",
-		Description: "False deletes your XP in every server, for good",
+		Description: "False asks to delete your XP in every server",
 		Required:    true,
 	}},
 }, {
@@ -52,13 +52,20 @@ var Commands = []*discordgo.ApplicationCommand{{
 }}
 
 func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if i.Type == discordgo.InteractionMessageComponent {
+		l.confirm(s, i)
+		return
+	}
 	if i.Type != discordgo.InteractionApplicationCommand {
 		return
 	}
 	response := &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
 	switch i.ApplicationCommandData().Name {
 	case "rank", "leaderboard":
-	case "level-channel", "leveling":
+	case "leveling":
+		l.ask(s, i)
+		return
+	case "level-channel":
 		response.Data = &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral}
 	default:
 		return
@@ -86,8 +93,6 @@ func (l *Levels) OnInteraction(s *discordgo.Session, i *discordgo.InteractionCre
 func (l *Levels) answer(s *discordgo.Session, i *discordgo.InteractionCreate) (reply string, file *discordgo.File, err error) {
 	data := i.ApplicationCommandData()
 	switch data.Name {
-	case "leveling":
-		reply, err = l.opt(i.Member.User.ID, data.Options[0].BoolValue())
 	case "level-channel":
 		reply, err = l.choose(s, i)
 	case "leaderboard":
