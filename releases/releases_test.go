@@ -1,8 +1,11 @@
 package releases
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
+	"image"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -53,7 +56,7 @@ func session(sent *[]string) *discordgo.Session {
 func feedJSON(ids ...int) string {
 	var items []string
 	for _, id := range ids {
-		items = append(items, `{"record":{"id":`+string(rune('0'+id))+`,"title":"Lookism","chapter":"6","volume":null,"groups":[{"name":"Hive_Scans","group_id":1,"url":"https://mu/g"}],"time_added":{"timestamp":1797784969}},"metadata":{"series":{"series_id":7,"url":"https://mu/s"}}}`)
+		items = append(items, `{"record":{"id":`+string(rune('0'+id))+`,"title":"Lookism","chapter":"6","volume":null,"release_date":"2026-12-20","groups":[{"name":"Hive_Scans","group_id":1,"url":"https://mu/g"}],"time_added":{"timestamp":1797784969}},"metadata":{"series":{"series_id":7,"url":"https://mu/s"}}}`)
 	}
 	return `{"results":[` + strings.Join(items, ",") + `]}`
 }
@@ -65,7 +68,7 @@ func TestWatchPostsOnlyNewReleases(t *testing.T) {
 			io.WriteString(w, feedJSON(ids...))
 			return
 		}
-		io.WriteString(w, `{"series_id":7,"title":"Lookism","type":"Manhwa","year":"2014","image":{"url":{"original":"https://mu/c.jpg"}},"genres":[{"genre":"Action"}]}`)
+		io.WriteString(w, `{"series_id":7,"title":"Lookism","type":"Manhwa","year":"2014","genres":[{"genre":"Action"}]}`)
 	})
 	if err := f.store.setChannel("g", "9"); err != nil {
 		t.Fatal(err)
@@ -94,7 +97,7 @@ func TestWatchPostsOnlyNewReleases(t *testing.T) {
 	if posts != 2 || dms != 1 {
 		t.Fatalf("posts=%d dms=%d, want 2 and 1 (one DM per chapter): %v", posts, dms, sent)
 	}
-	for _, want := range []string{"Hive\\\\_Scans", "https://mu/c.jpg", "Open on MangaUpdates", `"flags":32768`} {
+	for _, want := range []string{"release.jpg", "attachment://release.jpg", "Open on MangaUpdates", `"flags":32768`} {
 		if !strings.Contains(strings.Join(sent, "\n"), want) {
 			t.Errorf("missing %q", want)
 		}
@@ -145,5 +148,35 @@ func TestSeriesCacheHoldsTwelveHours(t *testing.T) {
 	f.mu.Series(7)
 	if calls != 2 {
 		t.Fatalf("calls %d, want 2", calls)
+	}
+}
+
+func TestCardShowsDateAndSurvivesNoCover(t *testing.T) {
+	if got := heading(release{Date: "2026-12-20"}); got != "NEW CHAPTER · 20 DEC 2026" {
+		t.Fatal(got)
+	}
+	if got := heading(release{}); got != "NEW CHAPTER" {
+		t.Fatal(got)
+	}
+	info := &series{Title: "Lookism", Type: "Manhwa", Year: "2014", Genres: []string{"Action"}}
+	jpg, err := card(release{Chapter: "627", Date: "2026-12-20", Groups: []group{{Name: "LINE Webtoon"}}}, info, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := image.DecodeConfig(bytes.NewReader(jpg)); err != nil || got.Width != cardW {
+		t.Fatal(got, err)
+	}
+}
+
+func TestShrinkKeepsCoverSmall(t *testing.T) {
+	var big bytes.Buffer
+	jpeg.Encode(&big, image.NewRGBA(image.Rect(0, 0, 1200, 1800)), nil)
+	small, err := shrink(&big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := image.DecodeConfig(bytes.NewReader(small))
+	if err != nil || got.Width != 2*artW || got.Height != 3*artW {
+		t.Fatal(got, err)
 	}
 }
