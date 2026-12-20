@@ -234,3 +234,20 @@ func TestOldChannelsMoveToTheRegularFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPreviewSkipsAdultOutsideNSFW(t *testing.T) {
+	f := feedAt(t, func(w http.ResponseWriter, r *http.Request) {
+		genre := "Action"
+		if strings.HasSuffix(r.URL.Path, "/2") {
+			genre = "Smut"
+		}
+		io.WriteString(w, `{"title":"X","genres":[{"genre":"`+genre+`"}]}`)
+	})
+	list := []release{{ID: 1, SeriesID: 1}, {ID: 2, SeriesID: 2}}
+	if r, _, ok := f.latest(list, false); !ok || r.ID != 1 {
+		t.Fatal(r, ok)
+	}
+	if r, _, ok := f.latest(list, true); !ok || r.ID != 2 {
+		t.Fatal(r, ok)
+	}
+}
