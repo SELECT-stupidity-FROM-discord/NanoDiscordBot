@@ -57,7 +57,7 @@ func (v view) overview() []discordgo.MessageComponent {
 		discordgo.Separator{},
 		text(fmt.Sprintf("### Levels\nChatting earns XP, counted at most once a minute.\n%s shows your card, %s the top ten.\n%s picks where level-ups are posted.\n%s turns XP off for you and deletes yours.", v.command("rank"), v.command("leaderboard"), v.command("level-channel"), v.command("leveling"))),
 		discordgo.Separator{},
-		text(fmt.Sprintf("### Releases\n%s posts new MangaUpdates releases, with covers, in a channel you pick.\n%s sends you a DM when a series you follow gets one.", v.command("releases-channel"), v.command("subscribe"))),
+		text(fmt.Sprintf("### Releases\n%s posts new MangaUpdates releases, with covers, in a channel you pick, and adult ones in a separate age-restricted channel.\n%s sends you a DM when a series you follow gets one.", v.command("releases-channel"), v.command("subscribe"))),
 		discordgo.Separator{},
 		text(fmt.Sprintf("### Library\n%s browses your NanoYomi library here.\n%s %s %s show where you are.\n%s %s %s pick out a series.\n%s %s %s do the rest.", v.command("catalogue"), v.command("reading"), v.command("updates"), v.command("history"), v.command("series"), v.command("random"), v.command("recommend"), v.command("stats"), v.command("compare"), v.command("pings"))),
 		discordgo.Separator{},

@@ -21,7 +21,8 @@ var Commands = []*discordgo.ApplicationCommand{
 		DefaultMemberPermissions: &manage,
 		Options: []*discordgo.ApplicationCommandOption{
 			{Type: discordgo.ApplicationCommandOptionChannel, Name: "channel", Description: "Where to post, this channel by default", ChannelTypes: []discordgo.ChannelType{discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews}},
-			{Type: discordgo.ApplicationCommandOptionBoolean, Name: "off", Description: "Stop posting releases"},
+			{Type: discordgo.ApplicationCommandOptionString, Name: "kind", Description: "Regular series, or adult ones in an age-restricted channel", Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "Regular", Value: "regular"}, {Name: "Adult", Value: "adult"}}},
+			{Type: discordgo.ApplicationCommandOptionBoolean, Name: "off", Description: "Stop posting this kind of release"},
 		},
 	},
 	{
@@ -57,31 +58,46 @@ func whisper(s *discordgo.Session, i *discordgo.InteractionCreate, message strin
 }
 
 func (f *Feed) setup(s *discordgo.Session, i *discordgo.InteractionCreate) {
-	channelID := i.ChannelID
+	channelID, adult, off := i.ChannelID, false, false
 	for _, option := range i.ApplicationCommandData().Options {
-		switch {
-		case option.Name == "channel":
+		switch option.Name {
+		case "channel":
 			channelID = option.ChannelValue(nil).ID
-		case option.BoolValue():
-			whisper(s, i, "✅ Releases are no longer posted here.")
-			if err := f.store.setChannel(i.GuildID, ""); err != nil {
-				log.Print(err)
-			}
-			return
+		case "kind":
+			adult = option.StringValue() == "adult"
+		case "off":
+			off = option.BoolValue()
 		}
 	}
+	kind := "Regular"
+	if adult {
+		kind = "Adult"
+	}
+	if off {
+		if err := f.store.setChannel(i.GuildID, adult, ""); err != nil {
+			log.Print(err)
+			whisper(s, i, "❌ Couldn't save that.")
+			return
+		}
+		whisper(s, i, "✅ "+kind+" releases are no longer posted.")
+		return
+	}
 	mention := "<#" + channelID + ">"
+	if adult && !nsfw(s, channelID) {
+		whisper(s, i, "❌ "+mention+" isn't age-restricted. Turn that on in the channel's settings first.")
+		return
+	}
 	perms, err := s.UserChannelPermissions(s.State.User.ID, channelID)
 	if err != nil || perms&canPost != canPost {
 		whisper(s, i, "❌ I can't post in "+mention+". Give me View Channel and Send Messages there.")
 		return
 	}
-	if err := f.store.setChannel(i.GuildID, channelID); err != nil {
+	if err := f.store.setChannel(i.GuildID, adult, channelID); err != nil {
 		log.Print(err)
 		whisper(s, i, "❌ Couldn't save that.")
 		return
 	}
-	whisper(s, i, "✅ New releases are posted in "+mention+".")
+	whisper(s, i, "✅ "+kind+" releases are posted in "+mention+".")
 }
 
 func later(s *discordgo.Session, i *discordgo.InteractionCreate, kind discordgo.InteractionResponseType) bool {
