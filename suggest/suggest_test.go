@@ -96,16 +96,18 @@ func TestMCP(t *testing.T) {
 		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_status","arguments":{"id":2,"status":"done"}}}`,
 		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"set_status","arguments":{"id":1,"status":"done"}}}`,
 		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_suggestions","arguments":{}}}`,
+		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"add_suggestion","arguments":{"text":"sync  progress","category":"reader"}}}`,
+		`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"add_suggestion","arguments":{"text":"  "}}}`,
 	}, "\n")
 	var out strings.Builder
 	if err := s.Serve("me", strings.NewReader(in), &out); err != nil {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 5 {
+	if len(lines) != 7 {
 		t.Fatal(lines)
 	}
-	for n, want := range []string{`"protocolVersion":"2025-06-18"`, `"set_status"`, `"isError":true`, `done: dark mode`, `\"status\":\"done\"`} {
+	for n, want := range []string{`"protocolVersion":"2025-06-18"`, `"set_status"`, `"isError":true`, `done: dark mode`, `\"status\":\"done\"`, `Saved under **Reader**: sync progress`, `"isError":true`} {
 		if !strings.Contains(lines[n], want) {
 			t.Errorf("line %d lacks %s: %s", n, want, lines[n])
 		}
