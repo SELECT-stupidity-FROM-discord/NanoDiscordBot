@@ -23,6 +23,10 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		serveMCP()
+		return
+	}
 	started := time.Now()
 	cfg := loadConfig()
 	s, err := discordgo.New("Bot " + cfg.discordToken)
@@ -32,7 +36,7 @@ func main() {
 	s.Identify.Intents = discordgo.IntentsGuilds | discordgo.IntentsGuildMessages
 	s.AddHandler(steal.OnInteraction)
 	s.AddHandler(steal.OnReply)
-	channels, err := updates.Open("bot.db")
+	channels, err := updates.Open("bot.db?_pragma=busy_timeout(5000)")
 	if err != nil {
 		log.Fatal(err)
 	}
