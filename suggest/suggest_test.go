@@ -76,3 +76,41 @@ func TestAddListDone(t *testing.T) {
 		t.Fatal(len(got))
 	}
 }
+
+func TestMCP(t *testing.T) {
+	db, err := sql.Open("sqlite", t.TempDir()+"/t.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	s, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.add("me", "Reader", "dark mode")
+	s.add("someone", "Reader", "not yours")
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_status","arguments":{"id":2,"status":"done"}}}`,
+		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"set_status","arguments":{"id":1,"status":"done"}}}`,
+		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_suggestions","arguments":{}}}`,
+	}, "\n")
+	var out strings.Builder
+	if err := s.Serve("me", strings.NewReader(in), &out); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 5 {
+		t.Fatal(lines)
+	}
+	for n, want := range []string{`"protocolVersion":"2025-06-18"`, `"set_status"`, `"isError":true`, `done: dark mode`, `\"status\":\"done\"`} {
+		if !strings.Contains(lines[n], want) {
+			t.Errorf("line %d lacks %s: %s", n, want, lines[n])
+		}
+	}
+	if strings.Contains(lines[4], "not yours") {
+		t.Fatal("leaked another user's suggestion")
+	}
+}
