@@ -59,6 +59,8 @@ func (v view) overview() []discordgo.MessageComponent {
 		discordgo.Separator{},
 		text(fmt.Sprintf("### Releases\n%s posts new MangaUpdates releases, with covers, in a channel you pick, and adult ones in a separate age-restricted channel.\n%s sends you a DM when a series you follow gets one.\n%s previews the card.", v.command("releases-channel"), v.command("subscribe"), v.command("releases-test"))),
 		discordgo.Separator{},
+		text(fmt.Sprintf("### Suggestions\n%s keeps a list of things to remember, sorted by category. Only you see yours.", v.command("suggest"))),
+		discordgo.Separator{},
 		text(fmt.Sprintf("### Library\n%s browses your NanoYomi library here.\n%s %s %s show where you are.\n%s %s %s pick out a series.\n%s %s %s do the rest.", v.command("catalogue"), v.command("reading"), v.command("updates"), v.command("history"), v.command("series"), v.command("random"), v.command("recommend"), v.command("stats"), v.command("compare"), v.command("pings"))),
 		discordgo.Separator{},
 		v.link("### GitHub updates\nPushes, pull requests, reviews, issues and releases from NanoYomi, a desktop manga reader, posted to a channel you pick.", "NanoYomi", tracked),

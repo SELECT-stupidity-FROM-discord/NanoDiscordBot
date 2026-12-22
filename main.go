@@ -16,6 +16,7 @@ import (
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/level"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/releases"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/steal"
+	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/suggest"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/updates"
 	"github.com/SELECT-stupidity-FROM-discord/NanoDiscordBot/welcome"
 	"github.com/bwmarrin/discordgo"
@@ -53,6 +54,11 @@ func main() {
 		log.Fatal(err)
 	}
 	s.AddHandler(feed.OnInteraction)
+	ideas, err := suggest.New(channels.DB())
+	if err != nil {
+		log.Fatal(err)
+	}
+	s.AddHandler(ideas.OnInteraction)
 
 	app, err := s.Application("@me")
 	if err != nil {
@@ -89,6 +95,7 @@ func main() {
 	commands = append(commands, level.Commands...)
 	commands = append(commands, catalogue.Commands...)
 	commands = append(commands, releases.Commands...)
+	commands = append(commands, suggest.Command)
 	for _, command := range commands {
 		if command.IntegrationTypes == nil {
 			command.IntegrationTypes = &[]discordgo.ApplicationIntegrationType{discordgo.ApplicationIntegrationGuildInstall}
